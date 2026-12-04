@@ -39,6 +39,11 @@ test('a connecting journey appears under its final destination and blocks partia
  assert.equal(draft.connection.nextTripId,nextTripId);
  assert.equal(draft.connection.minimumMinutes,60);
  assert.equal((await f.client().request(s.path+'/'+first)).status,401);
+ const move=(id,time,offsets)=>f.admin.request(s.path+'/'+id,'PATCH',{date:future(),time,offsets,fareMinor:150000,version:1,...s.pw});
+ assert.equal((await move(first,'08:00',[0,60,180])).error.code,'INVALID_CONNECTION');
+ assert.equal((await move(nextTripId,'10:30',[0,180])).error.code,'INVALID_CONNECTION');
+ assert.equal((await get(f,s,first)).trip.time,'07:00');
+ assert.equal((await get(f,s,nextTripId)).trip.time,'11:30');
  await Promise.all([first,nextTripId].map(async (id,index)=>{
   ok(await assign(f,s,id,1,await s.bus('C'+index),await s.driver('D'+index)));
   ok(await f.admin.request(s.path+'/'+id+'/publish','POST',{version:2,...s.pw}));
@@ -57,6 +62,11 @@ test('a connecting journey appears under its final destination and blocks partia
  const hold=await publicClient.request('public/holds','POST',{tripId:first,seats:['S1'],key:randomUUID(),mobile:'0912345678',travelers:[{seat:'S1',name:'Fictional Traveler'}]});
  assert.equal(hold.status,409,hold.raw);
  assert.equal(hold.error.code,'CONNECTION_BOOKING_NOT_OPEN');
+ ok(await f.admin.request(s.path+'/'+nextTripId+'/cancel','POST',{version:3,reason:'Fictional cancellation',...s.pw}));
+ const canceled=ok(await publicClient.request('public/trips/'+first),200).connection;
+ assert.equal(canceled.onwardCanceled,true);
+ assert.equal(canceled.nextBus,null);
+ assert.equal(canceled.ready,false);
 }));
 
 test('a trip snapshots its route and later route edits cannot rewrite it',async()=>identityFixture(async f=>{

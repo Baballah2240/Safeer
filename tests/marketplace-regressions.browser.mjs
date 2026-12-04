@@ -39,7 +39,7 @@ try{
   const {pathname,searchParams}=new URL(input,location.href);
   if(pathname.endsWith('/trips')&&searchParams.get('to')==='EG')return Promise.resolve(packet({items:[connected]}));
   if(pathname.endsWith('/cities'))return Promise.resolve(packet({items:[{code:'SD',nameEn:'Khartoum',nameAr:'Khartoum'},{code:'EG',nameEn:'Aswan',nameAr:'Aswan'}]}));
-  if(pathname.endsWith('/trips/'+connectedId))return Promise.resolve(packet({...connected,connection:{...connection,nextBus:window.__newBus||connection.nextBus}}));
+  if(pathname.endsWith('/trips/'+connectedId))return Promise.resolve(packet({...connected,connection:{...connection,onwardCanceled:Boolean(window.__onwardCanceled),nextBus:window.__onwardCanceled?null:window.__newBus||connection.nextBus}}));
   if(pathname.endsWith('/companies/fictional'))return Promise.resolve(packet({company:{nameEn:'Fictional',nameAr:'Fictional',tripCount:1},trips:[connected]}));
   return previousFetch(input,options);
  };
@@ -56,6 +56,9 @@ try{
  await evaluate('document.querySelector("#market-connection-back").focus();window.__newBus="REPLACEMENT-BUS"');
  await until('document.querySelector(".market-connection").textContent.includes("REPLACEMENT-BUS")');
  assert.equal(await evaluate('document.activeElement.id'),'market-connection-back');
+ await evaluate('window.__onwardCanceled=true');
+ await until('Boolean(document.querySelector(".market-connection [role=status]"))');
+ assert.equal(await evaluate('document.querySelector(".market-connection").textContent.includes("REPLACEMENT-BUS")'),false);
  await evaluate('document.querySelector(".market-connection nav a").click()');
  await until('Boolean(document.querySelector("#market-from"))');
  assert.equal(await evaluate('location.pathname+location.search'),filtered);

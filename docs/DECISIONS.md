@@ -469,3 +469,7 @@ When an assigned bus changes, Safeer replaces the QR for each valid, unboarded p
 ### D150 Navigation for connecting trips
 
 Staff readers open the onward trip from the first trip detail under the existing company trip permission. The public preview returns to its source company or filtered search and refreshes changed transfer details. Search sorts by the full itinerary duration and places preview-only connections after priced trips in price order.
+
+### D151 Transfer timing and status
+
+Draft timetable edits must preserve the configured minimum transfer time. Canceling the onward leg remains possible and the public preview shows the cancellation and removes the onward timetable. The preview can still be reopened through its original link.

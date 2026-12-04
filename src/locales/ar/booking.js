@@ -1,5 +1,6 @@
 // Arabic text: booking (moved from src/marketplace.js). Keys are the English text or a code; values are what is shown.
 export default {
+'The onward bus was canceled.':'أُلغيت رحلة الحافلة التالية.',
 "Back to search results":"العودة إلى نتائج البحث",
 "Back to company":"العودة إلى صفحة الشركة",
 "Connection details":"تفاصيل الرحلة المتصلة",
