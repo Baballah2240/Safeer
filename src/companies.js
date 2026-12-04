@@ -1,6 +1,6 @@
 import {intlLocale} from './locales/index.js';
 import {financeView,bindFinance,resetFinance} from './finance.js';
-import {countries,countryOptions,bindCountryDefaults} from './countries.js';
+import {countries,countryName,countryOptions,bindCountryDefaults} from './countries.js';
 bindCountryDefaults();
 import {routesView,bindRoutes} from './routes.js';
 import {fleetView,bindFleet,driversView,bindDrivers} from './fleet.js';
@@ -49,7 +49,7 @@ export function companyView(data,{t,e,language}){
   const branch=id=>data.branches.find(b=>b.id===id),station=id=>data.stations.find(s=>s.id===id);
   const assignment=a=>`${e(t(data.roles.find(r=>r.id===a.roleId)?.displayName||'Company roles'))}${a.branchId?' · '+(branch(a.branchId)?name(branch(a.branchId)):t('branch')):''}${a.stationId?' / '+(station(a.stationId)?name(station(a.stationId)):t('station')):''}`;
   let content='';
-  if(companyState.section==='overview')content=`<div class="staff-summary">${[['Visible branches',data.branches.length],['Visible stations',data.stations.length],['Visible staff',data.members.length]].map(([label,count])=>`<article><span>${t(label)}</span><strong>${count}</strong></article>`).join('')}</div><section class="staff-panel"><header class="staff-section-head"><h2>${t('Company profile')}</h2>${cap.profile?button('data-company-edit','Edit company'):''}</header><dl class="company-details">${[['Company slug',c.slug],['Contact email',c.contactEmail||'—'],['Phone',c.phone||'—'],['Address',c.address||'—'],['Hold duration (minutes)',c.holdMinutes],['Timezone',c.timezone],['Default language',t(c.locale==='ar'?'Arabic':'English')]].map(([label,value])=>`<div><dt>${t(label)}</dt><dd><bdi>${e(value)}</bdi></dd></div>`).join('')}</dl><p class="staff-muted">${t('Company settings are saved. Real bookings and payments come in later sections.')}</p></section>`;
+  if(companyState.section==='overview')content=`<div class="staff-summary">${[['Visible branches',data.branches.length],['Visible stations',data.stations.length],['Visible staff',data.members.length]].map(([label,count])=>`<article><span>${t(label)}</span><strong>${count}</strong></article>`).join('')}</div><section class="staff-panel"><header class="staff-section-head"><h2>${t('Company profile')}</h2>${cap.profile?button('data-company-edit','Edit company'):''}</header><dl class="company-details">${[['Company slug',c.slug],['Contact email',c.contactEmail||'—'],['Phone',c.phone||'—'],['Address',c.address||'—'],['Hold duration (minutes)',c.holdMinutes],[t('Home country'),countryName(c.countryCode,language)],[t('Operating countries'),[c.countryCode,...(c.operatingCountries||[])].map(code=>countryName(code,language)).join(', ')],['Timezone',c.timezone],['Default language',t(c.locale==='ar'?'Arabic':'English')]].map(([label,value])=>`<div><dt>${t(label)}</dt><dd><bdi>${e(value)}</bdi></dd></div>`).join('')}</dl><p class="staff-muted">${t('Company settings are saved. Real bookings and payments come in later sections.')}</p></section>`;
   if(companyState.section==='resources')content=`<div class="company-sections">${['branches','stations'].map(kind=>`<section class="staff-panel"><header class="staff-section-head"><h2>${t(kind==='branches'?'Branches':'Stations')}</h2>${(kind==='branches'?cap.branchCreate:cap.managedBranches.length>0)?button(`data-resource-create="${kind}"`,kind==='branches'?'Add branch':'Add station'):''}</header><div class="staff-grid">${data[kind].map(r=>`<article class="staff-record"><strong>${name(r)}</strong><p><bdi>${e(r.code)}</bdi>${r.branchId&&branch(r.branchId)?' · '+name(branch(r.branchId)):''}</p>${badge(r.active?'Active':'Inactive')}${kind==='stations'?`<p>${t('City')}: ${r.cityId&&data.cities.find(c=>c.id===r.cityId)?name(data.cities.find(c=>c.id===r.cityId)):t('Not assigned')}</p>`:''}<div class="staff-actions">${r.canEdit?button(`data-resource-edit="${kind}:${r.id}"`,'Edit'):''}</div></article>`).join('')||`<p>${t('No records to show.')}</p>`}</div></section>`).join('')}</div>`;
   if(companyState.section==='routes')content=routesView(data,{t,e,language});
   if(companyState.section==='fleet')content=fleetView(data,{t,e,language});
@@ -84,7 +84,46 @@ export function bindCompanies(root,data,ctx){
   root.querySelectorAll('[data-company-settings]').forEach(b=>b.onclick=()=>{const first=companySections(data.capabilities).find(r=>r[3]==='settings');if(!first)return;saveSideGroup(data.company.id,'settings',true);companyState.section=first[0];render();});
   const profileForm=row=>{
     const isSuper=data.company?data.capabilities.superAdministrator:data.canCreate;
-    openForm(row?'Edit company':'Create company',names(row)+(isSuper?input('slug','Company slug','text',`pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="60" value="${e(row?.slug||'')}"`):'')+(row&&isSuper?select('status','Approval status',['pending','approved','suspended','archived'].map(v=>[v,t(v)]),row.status):'')+optional('contactEmail','Contact email',row?.contactEmail||'',254)+optional('phone','Phone',row?.phone||'',40)+optional('address','Address',row?.address||'')+input('holdMinutes','Hold duration (minutes, at most 180)','number',`min="5" max="180" value="${row?.holdMinutes||120}"`)+select('countryCode','Country',countryOptions(language),row?.countryCode||'SD')+input('timezone','Timezone','text',`value="${e(row?.timezone||'Africa/Khartoum')}"`)+input('currency','Currency','text',`maxlength="3" pattern="[A-Za-z]{3}" value="${e(row?.currency||'SDG')}"`)+select('locale','Default language',[['en',t('English')],['ar',t('Arabic')]],row?.locale||'en')+currentPassword(),async f=>{const values=Object.fromEntries(f);values.holdMinutes=Number(values.holdMinutes);const result=await api('companies'+(row?'/'+row.id:''),row?'PATCH':'POST',{...values,...(row?{version:row.version}:{})});companyState.id=result.id;return result;});
+    const home=row?.countryCode||'SD';
+    const available=countries[home]||countries.SD;
+    const selected=new Set(row?.operatingCountries||[]);
+    const markets=countryOptions(language);
+    const access=isSuper?`<fieldset class="staff-checks" data-company-country-access>
+      <legend>${t('Additional operating countries')}</legend>
+      <p class="staff-muted">${t('The home country is always included. Select any other countries this company can operate in.')}</p>
+      <p class="staff-muted">${t('The first international corridor is Sudan and Egypt.')}</p>
+      ${markets.map(([code,label])=>`<label data-country-option="${e(code)}" ${code===home?'hidden':''}>
+        <input name="operatingCountry" type="checkbox" value="${e(code)}" ${selected.has(code)?'checked':''} ${code===home?'disabled':''}>${e(label)}
+      </label>`).join('')}
+    </fieldset>`:'';
+    const companyFields=names(row)
+      +(isSuper?input('slug','Company slug','text',`pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="60" value="${e(row?.slug||'')}"`):'')
+      +(row&&isSuper?select('status','Approval status',['pending','approved','suspended','archived'].map(v=>[v,t(v)]),row.status):'')
+      +optional('contactEmail','Contact email',row?.contactEmail||'',254)
+      +optional('phone','Phone',row?.phone||'',40)
+      +optional('address','Address',row?.address||'')
+      +input('holdMinutes','Hold duration (minutes, at most 180)','number',`min="5" max="180" value="${row?.holdMinutes||120}"`)
+      +(isSuper?select('countryCode','Home country',markets,home):'')+access
+      +input('timezone','Timezone','text',`value="${e(row?.timezone||available[2])}"`)
+      +input('currency','Currency','text',`maxlength="3" pattern="[A-Za-z]{3}" value="${e(row?.currency||available[1])}"`)
+      +select('locale','Default language',[['en',t('English')],['ar',t('Arabic')]],row?.locale||'en')+currentPassword();
+    openForm(row?'Edit company':'Create company',companyFields,async form=>{
+      const values=Object.fromEntries(form);
+      delete values.operatingCountry;
+      if(isSuper)values.operatingCountries=form.getAll('operatingCountry');
+      values.holdMinutes=Number(values.holdMinutes);
+      const result=await api('companies'+(row?'/'+row.id:''),row?'PATCH':'POST',{...values,...(row?{version:row.version}:{})});
+      companyState.id=result.id;
+      return result;
+    });
+    const homeSelect=dialog.querySelector('[name="countryCode"]');
+    if(homeSelect)homeSelect.addEventListener('change',()=>{
+      dialog.querySelectorAll('[data-country-option]').forEach(label=>{
+        const isHome=label.dataset.countryOption===homeSelect.value;
+        label.hidden=isHome;
+        label.querySelector('input').disabled=isHome;
+      });
+    });
   };
   root.querySelector('[data-company-create]')?.addEventListener('click',()=>profileForm());
   root.querySelectorAll('[data-company-edit]').forEach(node=>node.addEventListener('click',()=>profileForm(data.company)));

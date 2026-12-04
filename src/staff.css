@@ -144,3 +144,5 @@ html body .billing-expiry{margin-block:12px}
 /* D145: Countries panel - keep column titles and the price button on one line. */
 .platform-countries th,.platform-countries td:last-child button{white-space:nowrap}
 .platform-countries td:nth-child(2) small{display:block;white-space:nowrap}
+
+[data-company-country-access] [hidden]{display:none}

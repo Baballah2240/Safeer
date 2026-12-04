@@ -1,5 +1,7 @@
 // Arabic text: booking (moved from src/marketplace.js). Keys are the English text or a code; values are what is shown.
 export default {
+'Egypt entry guidance for British passport holders':'إرشادات دخول مصر لحاملي جواز السفر البريطاني',
+'Sudan entry guidance for British passport holders':'إرشادات دخول السودان لحاملي جواز السفر البريطاني',
 'The onward bus was canceled.':'أُلغيت رحلة الحافلة التالية.',
 "Back to search results":"العودة إلى نتائج البحث",
 "Back to company":"العودة إلى صفحة الشركة",
@@ -62,7 +64,7 @@ export default {
  "The company has returned your payment because the trip was canceled.": "أعادت الشركة المبلغ المدفوع لأن الرحلة أُلغيت.",
  "Check again": "تحقق مرة أخرى",
  "Find a bus trip": "ابحث عن رحلة حافلة",
- "Compare published trips from approved bus companies across Sudan.": "قارن الرحلات المنشورة من شركات الحافلات المعتمدة في السودان.",
+ "Compare published trips from approved bus companies.": "قارن الرحلات المنشورة من شركات الحافلات المعتمدة.",
  "From": "من",
  "To": "إلى",
  "to": "إلى",

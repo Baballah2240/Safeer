@@ -10,7 +10,7 @@ import {ok,setup,staff} from './support/boarding-fixture.mjs';
 test('an Egyptian company runs end to end in EGP and Cairo time',()=>identityFixture(async f=>{
  const s=await setup(f,'egypt-co'),pw={currentPassword:f.password};
  const company=ok(await f.admin.request(s.base),200).company;
- ok(await f.admin.request(s.base,'PATCH',{...company,id:undefined,countryCode:'EG',currency:'EGP',timezone:'Africa/Cairo',...pw}),200);
+ ok(await f.admin.request(s.base,'PATCH',{...company,id:undefined,countryCode:'EG',operatingCountries:['SD'],currency:'EGP',timezone:'Africa/Cairo',...pw}),200);
  // Standard price for Egypt and the first plan.
  ok(await f.admin.request('platform/country-prices/EG','PUT',{monthlyFeeMinor:'500000',commissionBps:300,currency:'EGP',version:0,...pw}),200);
  const billing=ok(await f.admin.request(s.base+'/billing'),200);assert.equal(billing.countryPrice.currency,'EGP');

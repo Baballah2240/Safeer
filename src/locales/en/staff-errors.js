@@ -1,5 +1,8 @@
 // English text: staff-errors (moved from src/staff-i18n.js). Keys are the English text or a code; values are what is shown.
 export default {
+"COUNTRY_ACCESS_DENIED":"This company is not authorized to operate in one of the trip countries.",
+"COUNTRY_ACCESS_IN_USE":"An active station, active route or published trip uses this country. Deactivate the relevant stations and routes and resolve any upcoming trips before removing access.",
+"COUNTRY_CORRIDOR_UNAVAILABLE":"New international routes are available between Sudan and Egypt.",
 "INVALID_CONNECTION":"Check the transfer stop, onward departure and time between the buses.",
 "CONNECTION_BOOKING_NOT_OPEN":"Through-ticket booking is not open yet.",
  "INVALID_COUNTRY": "This country is not supported yet.",

@@ -40,9 +40,10 @@ export function routesView(data,ctx){
 export function bindRoutes(root,data,ctx){
  const {api,openForm,input,currentPassword,dialog,t,e,language}=ctx,cid=data.company.id,path='companies/'+cid+'/routes';
  const display=row=>language==='ar'?row.nameAr:row.nameEn;
+ const allowedCountries=new Set([data.company.countryCode||'SD',...(data.company.operatingCountries||[])]);
  const routeForm=(detail)=>{
   const row=detail?.route;
-  const cityOptions=selected=>[['',t('Choose city')],...data.cities.filter(c=>c.active||c.id===selected).map(c=>[c.id,display(c)])];
+  const cityOptions=selected=>[['',t('Choose city')],...data.cities.filter(c=>c.id===selected||(c.active&&allowedCountries.has(c.countryCode))).map(c=>[c.id,display(c)])];
   const stopRow=(stop={})=>`<fieldset class="route-stop" data-route-stop><legend>${t('Stop')} <span data-stop-number></span></legend>${select('cityId','City',cityOptions(stop.cityId),stop.cityId||'',ctx)}${select('stationId','Station (optional)',[['',t('City only')],...data.stations.map(s=>[s.id,display(s)])],stop.stationId||'',ctx,false)}<div class="staff-actions"><button type="button" data-stop-up aria-label="${e(t('Move stop up'))}">${t('Move up')}</button><button type="button" data-stop-down aria-label="${e(t('Move stop down'))}">${t('Move down')}</button><button type="button" data-stop-remove>${t('Remove stop')}</button></div></fieldset>`;
   openForm(row?'Edit route':'Create route',names(row,ctx)+input('code','Code','text',`pattern="[A-Za-z0-9_-]+" maxlength="40" value="${e(row?.code||'')}"`)+enabled(row,ctx)+`<p>${t('Add 2 to 30 stops in travel order. The first and last cities must differ.')}</p><div data-route-stops>${(detail?.stops||[{},{}]).map(stopRow).join('')}</div><button type="button" data-stop-add>${t('Add stop')}</button>`+currentPassword(),f=>api(path+(row?'/'+row.id:''),row?'PATCH':'POST',{code:f.get('code'),nameEn:f.get('nameEn'),nameAr:f.get('nameAr'),active:f.has('active'),stops:[...dialog.querySelectorAll('[data-route-stop]')].map(el=>({cityId:el.querySelector('[name=cityId]').value,stationId:el.querySelector('[name=stationId]').value||null})),currentPassword:f.get('currentPassword'),...(row?{version:row.version}:{})}));
   const list=dialog.querySelector('[data-route-stops]');

@@ -30,7 +30,16 @@ const assign=(f,s,id,version,busId,driverId,reason)=>f.admin.request(`${s.path}/
 test('a connecting journey appears under its final destination and blocks partial sales',async()=>identityFixture(async f=>{
  const s=await setup(f,'connect'),publicClient=f.client();
  const egypt=ok(await f.admin.request('cities','POST',{code:'CONNECT_EG',nameEn:'Egypt Stop',nameAr:'Egypt Stop',countryCode:'EG',active:true,...s.pw})).id;
- const routeId=ok(await f.admin.request(s.base+'/routes','POST',{code:'ONWARD',nameEn:'Onward Route',nameAr:'Onward Route',active:true,stops:[{cityId:s.cities[2]},{cityId:egypt}],...s.pw})).id;
+ const onwardBody={code:'ONWARD',nameEn:'Onward Route',nameAr:'Onward Route',active:true,stops:[{cityId:s.cities[2]},{cityId:egypt}],...s.pw};
+ assert.equal((await f.admin.request(s.base+'/routes','POST',onwardBody)).error.code,'COUNTRY_ACCESS_DENIED');
+ const company=ok(await f.admin.request(s.base),200).company;
+ const ownerRole=s.w.roles.find(role=>role.code==='company_administrator');
+ const delegated=await staff(f,s,ownerRole);
+ const {id:companyId,slug,status,...profile}=company;
+ const attempt=await delegated.user.request(s.base,'PATCH',{...profile,operatingCountries:['EG'],currentPassword:delegated.pass});
+ assert.equal(attempt.status,403);
+ ok(await f.admin.request(s.base,'PATCH',{...profile,operatingCountries:['EG'],...s.pw}),200);
+ const routeId=ok(await f.admin.request(s.base+'/routes','POST',onwardBody)).id;
  const nextTripId=await one(f,s,{routeId,time:'11:30',offsets:[0,180]});
  const connection={nextTripId,meetingPoint:'Terminal meeting point',borderCrossing:'Argeen',minimumMinutes:120};
  assert.equal((await f.admin.request(s.path,'POST',s.trip({connection}))).error.code,'INVALID_CONNECTION');
@@ -62,6 +71,26 @@ test('a connecting journey appears under its final destination and blocks partia
  const hold=await publicClient.request('public/holds','POST',{tripId:first,seats:['S1'],key:randomUUID(),mobile:'0912345678',travelers:[{seat:'S1',name:'Fictional Traveler'}]});
  assert.equal(hold.status,409,hold.raw);
  assert.equal(hold.error.code,'CONNECTION_BOOKING_NOT_OPEN');
+ const active=ok(await f.admin.request(s.base),200).company;
+ assert.equal((await f.admin.request(s.base,'PATCH',{...active,id:undefined,operatingCountries:[],...s.pw})).error.code,'COUNTRY_ACCESS_IN_USE');
+ const routeBack=ok(await f.admin.request(s.base+'/routes','POST',{
+  ...onwardBody,code:'RETURN',stops:[{cityId:egypt},{cityId:s.cities[2]}],
+ })).id;
+ const finalRoute=ok(await f.admin.request(s.base+'/routes','POST',{
+  ...onwardBody,code:'RETURN_LAST',stops:[{cityId:s.cities[2]},{cityId:s.cities[0]}],
+ })).id;
+ const returnDate=[future(11)],returnOnward=await one(f,s,{routeId:finalRoute,dates:returnDate,time:'11:30',offsets:[0,180]});
+ const returnFirst=await one(f,s,{routeId:routeBack,dates:returnDate,offsets:[0,180],connection:{...connection,nextTripId:returnOnward,minimumMinutes:60}});
+ await Promise.all([returnFirst,returnOnward].map(async (id,index)=>{
+  ok(await assign(f,s,id,1,await s.bus('R'+index),await s.driver('R'+index)));
+  ok(await f.admin.request(s.path+'/'+id+'/publish','POST',{version:2,...s.pw}));
+ }));
+ const reverse=ok(await publicClient.request('public/trips?from=CONNECT_EG&to=CONNECT_AA'),200).items;
+ assert.equal(reverse.length,1);
+ assert.equal(reverse[0].id,returnFirst);
+ assert.equal(reverse[0].connection.fromCountry,'EG');
+ assert.equal(reverse[0].connection.transferCountry,'SD');
+ assert.equal(reverse[0].connection.toCountry,'SD');
  ok(await f.admin.request(s.path+'/'+nextTripId+'/cancel','POST',{version:3,reason:'Fictional cancellation',...s.pw}));
  const canceled=ok(await publicClient.request('public/trips/'+first),200).connection;
  assert.equal(canceled.onwardCanceled,true);

@@ -26,7 +26,7 @@ test('MyFatoorah confirms a Kuwaiti booking only on its own Paid answer',async()
  Object.assign(process.env,{SAFEER_MYFATOORAH_TOKEN_KW:token,SAFEER_MYFATOORAH_BASE_URL:mf.origin});
  try{await identityFixture(async f=>{
   const s=await setup(f,'card-kw'),sd=await setup(f,'card-sd');const company=ok(await f.admin.request(s.base),200).company;
-  ok(await f.admin.request(s.base,'PATCH',{...company,id:undefined,countryCode:'KW',currency:'KWD',timezone:'Asia/Kuwait',...s.pw}),200);
+  ok(await f.admin.request(s.base,'PATCH',{...company,id:undefined,countryCode:'KW',operatingCountries:['SD'],currency:'KWD',timezone:'Asia/Kuwait',...s.pw}),200);
   // Cards are offered only where the company's country has a ready provider.
   assert.equal(ok(await f.admin.request(sd.base+'/counter'),200).cardAvailable,false,'no card provider for Sudan');
   const counter=ok(await f.admin.request(s.base+'/counter'),200);assert.equal(counter.cardAvailable,true,'MyFatoorah ready for Kuwait');

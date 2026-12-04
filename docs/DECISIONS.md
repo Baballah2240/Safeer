@@ -479,3 +479,7 @@ Draft timetable edits must preserve the configured minimum transfer time. Cancel
 The Flutter driver app stores unsent journey actions in encrypted app storage by account and trip. It retries in order on network changes, app resume and a short timer. Pending progress is labelled locally and the server decides what is accepted. Manual ticket verification cannot queue boarding. Passenger and Driver trip cards use a shared glass treatment with a solid high-contrast fallback.
 
 A Super Administrator designates an active company member to view the company's latest active-trip positions in Staff > Trips. Coordinates are excluded from other accounts, including the platform Super Administrator. Only an assigned driver can share a point, with explicit consent and a visible Android foreground notification. Only the latest point is retained, access expires after 15 minutes, and arrival or cancellation clears it.
+
+### D153 Egypt international pilot and company country access
+
+The first international corridor is Sudan and Egypt in both directions. Existing domestic operations and tickets retain their geography during migration. A company operates in its home country and additional countries set by the Super Administrator. Route, station, trip and connection writes enforce the country rules. A country used by an active station, active route or published trip cannot be removed. Connections use local clocks and destination-specific guidance and remain preview-only.

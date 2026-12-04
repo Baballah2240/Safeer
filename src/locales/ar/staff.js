@@ -1,5 +1,13 @@
 // Arabic text: staff (moved from src/staff-i18n.js). Keys are the English text or a code; values are what is shown.
 export default {
+'The first international corridor is Sudan and Egypt.':'أول مسار دولي يربط السودان ومصر.',
+"Home country":"بلد الشركة الأساسي",
+"Additional operating countries":"دول التشغيل الإضافية",
+"Operating countries":"دول التشغيل",
+"The home country is always included. Select any other countries this company can operate in.":"بلد الشركة الأساسي مشمول دائماً. اختر الدول الأخرى المسموح للشركة بالعمل فيها.",
+"COUNTRY_ACCESS_DENIED":"الشركة غير مصرح لها بالعمل في إحدى دول الرحلة.",
+"COUNTRY_ACCESS_IN_USE":"توجد محطة نشطة أو مسار نشط أو رحلة منشورة في هذه الدولة. عطّل المحطات والمسارات المعنية وعالج الرحلات القادمة قبل إزالة الصلاحية.",
+"COUNTRY_CORRIDOR_UNAVAILABLE":"الرحلات الدولية الجديدة متاحة حالياً بين السودان ومصر فقط.",
 "Set trip location owner":"تعيين مالك الشركة لموقع الرحلات",
 "Only this company owner can see live bus locations.":"يمكن لمالك الشركة المحدد وحده رؤية مواقع الحافلات المباشرة.",
 "Company owner":"مالك الشركة",

@@ -29,7 +29,7 @@ test('Paymob card payment confirms a held booking only on a genuine signed resul
  Object.assign(process.env,{SAFEER_PAYMOB_API_KEY:'test-key',SAFEER_PAYMOB_INTEGRATION_ID:'4242',SAFEER_PAYMOB_IFRAME_ID:'777',SAFEER_PAYMOB_HMAC_SECRET:secret,SAFEER_PAYMOB_BASE_URL:paymob.origin});
  try{await identityFixture(async f=>{
   const s=await setup(f,'card-eg');const company=ok(await f.admin.request(s.base),200).company;
-  ok(await f.admin.request(s.base,'PATCH',{...company,id:undefined,countryCode:'EG',currency:'EGP',timezone:'Africa/Cairo',...s.pw}),200);
+  ok(await f.admin.request(s.base,'PATCH',{...company,id:undefined,countryCode:'EG',operatingCountries:['SD'],currency:'EGP',timezone:'Africa/Cairo',...s.pw}),200);
   const trip=await s.trip();
   const hold=async seat=>{const key=randomUUID();const r=ok(await f.client().request('public/holds','POST',{tripId:trip,seats:[seat],key,mobile:'01012345678',travelers:[{seat,name:'Fictional Traveler',luggage:null}]}));return {key,reference:r.reference,view:r};};
 

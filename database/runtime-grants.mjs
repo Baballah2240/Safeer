@@ -50,6 +50,8 @@ export async function grantIdentityRuntime(client,role){
     GRANT EXECUTE ON FUNCTION safeer.trip_hold_minutes(safeer.trips) TO "${role}";
     GRANT EXECUTE ON FUNCTION safeer.erase_stale_trip_locations() TO "${role}";
     GRANT EXECUTE ON FUNCTION safeer.set_trip_location_owner(uuid,uuid),safeer.driver_share_location(uuid,uuid,double precision,double precision),safeer.owner_trip_location(uuid,uuid) TO "${role}";
+    GRANT SELECT ON safeer.company_country_access TO "${role}";
+    GRANT EXECUTE ON FUNCTION safeer.save_company_country_access(uuid,text[]) TO "${role}";
     GRANT SELECT ON safeer.trip_connections TO "${role}";
     GRANT EXECUTE ON FUNCTION safeer.schedule_connection(uuid,uuid,uuid,text,int,text),safeer.public_trip_connection(uuid),safeer.public_connection_rows(text,text,date,text) TO "${role}";
     GRANT EXECUTE ON FUNCTION safeer.platform_audit_history() TO "${role}";
