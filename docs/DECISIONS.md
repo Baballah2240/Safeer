@@ -461,3 +461,7 @@ Expose named platform and company actions to the Super Administrator. Default ne
 ### D148 Planned bus changes
 
 Safeer previews a same-company connection between two scheduled trips. The transfer validates the shared stop and minimum window. A database guard keeps the first leg closed to booking while through-ticket inventory, payment and boarding credentials are pending. See [Connecting journeys](workflows/CONNECTING_JOURNEYS.md).
+
+### D149 Boarding pass replacement
+
+When an assigned bus changes, Safeer replaces the QR for each valid, unboarded pass on that trip. The existing pass number, seat, passenger record and payment are preserved. The website and native passenger ticket screen use the original saved access key and refresh the pass while the screen is open. Driver-only changes and already boarded tickets keep their codes.

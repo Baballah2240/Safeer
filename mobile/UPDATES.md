@@ -449,3 +449,5 @@ Validation: 28 unit tests and build/docs checks passed on the current audited so
 Booking startup and saved trips, Driver loading/refresh, Staff workspace loading and shipment lookup now use shared rounded shimmer placeholders. Light/dark themes, Arabic RTL, translated screen-reader status and reduced motion are supported. Loading stays inside the page so the app name and menu remain visible. No top progress strip, artificial delay or native update; reopen the app after the website update.
 
 Validation: 28 unit tests, build/docs checks, 32 delayed-request shimmer layouts, Staff (32), Driver (40), Booking (40), Tracking (16) and login browser regressions passed. Verified Arabic/English, light/dark, reduced motion, request completion and visible mastheads. Native metadata was saved without changing the published app versions.
+
+- Pending passenger app update. The open ticket screen refreshes its saved pass when the app resumes and periodically while the screen is visible. This lets a passenger load a replacement boarding QR using the original booking. No APK published for this change.

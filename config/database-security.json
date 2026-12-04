@@ -416,6 +416,10 @@
       "rls": true,
       "privileges": []
     },
+    "ticket_reissues": {
+      "rls": true,
+      "privileges": []
+    },
     "tickets": {
       "rls": true,
       "privileges": []

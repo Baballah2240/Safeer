@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:safeer_core/safeer_core.dart';
 
@@ -12,23 +14,62 @@ class TicketScreen extends StatefulWidget {
   State<TicketScreen> createState() => _TicketScreenState();
 }
 
-class _TicketScreenState extends State<TicketScreen> {
+class _TicketScreenState extends State<TicketScreen> with WidgetsBindingObserver {
   int _page = 0;
+  Timer? _refreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+    _refreshTimer = Timer.periodic(const Duration(minutes: 1), (_) => _refresh());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  void _refresh() {
+    if (!mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    unawaited(PassengerScope.of(context).myTrips.refresh());
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final s = SafeerStrings.of(context);
     final scope = PassengerScope.of(context);
-    final tickets = widget.saved.booking.showable;
-    final demo = scope.repository.isDemo || widget.saved.booking.json['demo'] == true;
+    return ListenableBuilder(
+      listenable: scope.myTrips,
+      builder: (context, _) {
+        final saved = scope.myTrips.saved
+            .where((item) => item.reference == widget.saved.reference)
+            .firstOrNull;
+        return _buildTicket(context, saved, scope.repository.isDemo);
+      },
+    );
+  }
+
+  Widget _buildTicket(BuildContext context, SavedBooking? saved, bool demoMode) {
+    final s = SafeerStrings.of(context);
+    final tickets = saved == null || saved.gone ? <PassengerTicket>[] : saved.booking.showable;
+    final demo = demoMode || saved?.booking.json['demo'] == true;
     return Scaffold(
-      appBar: AppBar(title: Text(tickets.length > 1 ? s.ticketOf(_page + 1, tickets.length) : s.ticket)),
+      appBar: AppBar(title: Text(tickets.length > 1 ? s.ticketOf(_page.clamp(0, tickets.length - 1).toInt() + 1, tickets.length) : s.ticket)),
       body: SafeArea(
         child: tickets.isEmpty
             ? Padding(padding: const EdgeInsets.all(16), child: MessageState(icon: Icons.qr_code_2, title: s.noQrClosed))
             : PageView(
                 onPageChanged: (i) => setState(() => _page = i),
-                children: [for (final t in tickets) _TicketPage(saved: widget.saved, ticket: t, demo: demo)],
+                children: [for (final t in tickets) _TicketPage(saved: saved!, ticket: t, demo: demo)],
               ),
       ),
     );

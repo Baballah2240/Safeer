@@ -21,6 +21,26 @@ test('reassignment, role revocation and narrow grants cannot leak driver manifes
  assert.equal((await supervisor.c.request(s.base)).status,403);
 }));
 
+test('a replacement bus reissues the saved pass and rejects the old QR',()=>fixture(async(f,s)=>{
+ const current=(await f.migration.query('SELECT layout_id,layout_revision,driver_id FROM safeer.trip_assignments WHERE trip_id=$1 AND replaced_at IS NULL',[s.id])).rows[0];
+ const key=randomUUID(),client=f.client();
+ const hold=ok(await client.request('public/holds','POST',{tripId:s.id,seats:['2'],key,mobile:'0912345678',travelers:[{seat:'2',name:'Fictional Traveler'}]}));
+ const bid=(await f.migration.query('SELECT id FROM safeer.bookings WHERE reference=$1',[hold.reference])).rows[0].id;
+ ok(await f.admin.request(s.companyBase+'/bookings/'+bid+'/pay','POST',{method:'cash',key:randomUUID()}));
+ const saved=()=>client.request('public/holds/'+hold.reference,'GET',undefined,{'X-Booking-Key':key}).then(r=>ok(r,200));
+ const [oldPass]=(await saved()).tickets;
+ const bus=ok(await f.admin.request(s.companyBase+'/fleet/buses','POST',{code:'B2',registration:'REG B2',layoutId:current.layout_id,layoutRevision:current.layout_revision,active:true,...s.pw})).id;
+ const version=(await f.migration.query('SELECT version FROM safeer.trips WHERE id=$1',[s.id])).rows[0].version;
+ ok(await f.admin.request(s.path+'/'+s.id+'/assignment','POST',{busId:bus,driverId:current.driver_id,version,reason:'Fictional breakdown',...s.pw}));
+ const [newPass]=(await saved()).tickets;
+ assert.equal(newPass.seat,oldPass.seat);
+ assert.equal(newPass.number,oldPass.number);
+ assert.notEqual(decode(newPass.qr),decode(oldPass.qr));
+ await s.time();
+ assert.equal((await s.driver.c.request(s.base+'/verify','POST',{token:decode(oldPass.qr)})).error.code,'TICKET_INVALID');
+ assert.equal(ok(await s.driver.c.request(s.base+'/board','POST',{token:decode(newPass.qr)})).seat,newPass.seat);
+}));
+
 test('ticket QR is opaque, independently readable and identical on copy prints',()=>fixture(async(f,s)=>{
  assert.equal(decode(s.code.qr),s.code.token);assert.match(s.code.token,/^TQ[0-9a-f]{64}$/);
  const second=ok(await f.admin.request(`${s.base.replace('driver/','').split('/trips/')[0]}/bookings/${s.p.bid}/print`,'POST',{document:'tickets'}));
