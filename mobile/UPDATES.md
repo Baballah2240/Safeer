@@ -452,4 +452,6 @@ Validation: 28 unit tests, build/docs checks, 32 delayed-request shimmer layouts
 
 - Pending passenger app update. The open ticket screen refreshes its saved pass when the app resumes and periodically while the screen is visible. This lets a passenger load a replacement boarding QR using the original booking. No APK published for this change.
 
+- Post-0.28.0 source fixes. Driver reconnect and resume refresh the assigned trip list before syncing, and removing the driver’s company access immediately clears their GPS point.
+
 - Flutter 0.28.0, local build. Passenger and Driver trip cards use glass surfaces with a solid high-contrast fallback. Driver journey actions queue in encrypted device storage and retry after reconnect or app resume. Active-trip location uses opt-in Android foreground notifications and a separately designated company owner.

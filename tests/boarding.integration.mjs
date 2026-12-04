@@ -62,6 +62,12 @@ test('location is writable by the assigned active driver and visible only to the
  assert.ok(visible.observedAt);
  assert.equal(ok(await reader.c.request(details),200).location,null);
  assert.equal(ok(await f.admin.request(details),200).location,null);
+ await f.migration.query('UPDATE safeer.company_users SET active=false WHERE company_id=$1 AND id=$2',[s.cid,s.member]);
+ assert.deepEqual(ok(await owner.c.request(details),200).location,{});
+ assert.equal((await s.driver.c.request(s.base+'/location','POST',point)).status,403);
+ await f.migration.query('UPDATE safeer.company_users SET active=true WHERE company_id=$1 AND id=$2',[s.cid,s.member]);
+ assert.deepEqual(ok(await owner.c.request(details),200).location,{});
+ ok(await s.driver.c.request(s.base+'/location','POST',point));
  ok(await s.driver.c.request(s.base+'/events','POST',{event:'arrived'}));
  assert.deepEqual(ok(await owner.c.request(details),200).location,{});
  assert.equal((await s.driver.c.request(s.base+'/location','POST',point)).status,403);

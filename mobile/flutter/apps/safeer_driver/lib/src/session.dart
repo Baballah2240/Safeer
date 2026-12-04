@@ -157,33 +157,54 @@ class DriverSession extends ChangeNotifier with WidgetsBindingObserver {
     }
     _network ??= repository.isDemo ? null : Connectivity().onConnectivityChanged.listen((states) {
       if (states.any((state) => state != ConnectivityResult.none)) {
-        unawaited(syncAll());
-        unawaited(location?.sendLatest());
+        unawaited(reconnect());
       }
     }, onError: (Object _) {});
     _timer?.cancel();
-    if (syncEvery > Duration.zero) _timer = Timer.periodic(syncEvery, (_) => syncAll());
+    if (syncEvery > Duration.zero) {
+      _timer = Timer.periodic(syncEvery, (_) {
+        if (tripsError is NetworkException) {
+          unawaited(reconnect());
+        } else {
+          unawaited(syncAll());
+        }
+      });
+    }
     notifyListeners();
     await loadTrips();
   }
 
+  Future<void> reconnect() async {
+    if (account == null) return;
+    unawaited(location?.sendLatest());
+    await loadTrips();
+  }
+
   Future<void> loadTrips() async {
+    final current = account;
+    if (current == null || loadingTrips) return;
     loadingTrips = true;
     notifyListeners();
     try {
-      trips = await repository.trips();
+      final assignments = await repository.trips();
+      if (account != current) return;
+      trips = assignments;
       tripsError = null;
       for (final t in trips) {
         _controllers[t.id]?.trip = t;
       }
     } on ApiException catch (e) {
+      if (account != current) return;
       tripsError = e;
       if (e.status == 401) _expire();
     } catch (e) {
+      if (account != current) return;
       tripsError = e;
     } finally {
-      loadingTrips = false;
-      notifyListeners();
+      if (account == current) {
+        loadingTrips = false;
+        notifyListeners();
+      }
     }
     await syncAll();
   }
@@ -292,17 +313,19 @@ class DriverSession extends ChangeNotifier with WidgetsBindingObserver {
     _controllers.clear();
     _journeyQueues.clear();
     trips = [];
+    loadingTrips = false;
     selectedTripId = null;
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(syncAll());
+    if (state == AppLifecycleState.resumed) unawaited(reconnect());
   }
 
   @override
   void dispose() {
     if (_observing) WidgetsBinding.instance.removeObserver(this);
+    account = null;
     _stop();
     super.dispose();
   }

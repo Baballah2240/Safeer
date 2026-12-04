@@ -15,6 +15,12 @@ class NoBiometrics implements BiometricCheck {
 class CountingRepository extends DemoDriverRepository {
   CountingRepository() : super(latency: Duration.zero);
   int signIns = 0;
+  bool failTripFetch = false;
+  @override
+  Future<List<DriverTrip>> trips() async {
+    if (failTripFetch) throw NetworkException('offline');
+    return super.trips();
+  }
   bool refuse = false;
   @override
   Future<DriverAccount> signIn(String email, String password) async {
@@ -55,6 +61,19 @@ Future<void> typePin(WidgetTester tester, String pin) async {
 }
 
 void main() {
+  testWidgets('reconnect recovers assignments when the first fetch failed', (_) async {
+    final repo = CountingRepository()..failTripFetch = true;
+    final session = DriverSession(repository: repo, pending: PendingScans(MemoryStore()), syncEvery: Duration.zero);
+    await session.signIn('demo@example.invalid', 'demo');
+    expect(session.trips, isEmpty);
+    expect(session.tripsError, isA<NetworkException>());
+    repo.failTripFetch = false;
+    await session.reconnect();
+    expect(session.trips, isNotEmpty);
+    expect(session.tripsError, isNull);
+    session.dispose();
+  });
+
   setUpAll(prepareSafeerFormats);
   const email = 'demo.driver@example.invalid';
   final s = SafeerStrings(const Locale('en'));
