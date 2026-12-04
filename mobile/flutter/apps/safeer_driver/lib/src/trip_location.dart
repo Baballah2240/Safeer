@@ -21,20 +21,24 @@ class TripLocation extends ChangeNotifier {
   bool sharing(String tripId) => _trip?.id == tripId;
 
   Future<bool> start(DriverTrip trip, {required bool arabic}) async {
-    if (_starting || defaultTargetPlatform != TargetPlatform.android)
+    if (_starting || defaultTargetPlatform != TargetPlatform.android) {
       return false;
+    }
     _starting = true;
     final generation = ++_generation;
     try {
-      if (await _platform.invokeMethod<bool>('notificationPermission') != true)
+      if (await _platform.invokeMethod<bool>('notificationPermission') != true) {
         return false;
+      }
       if (!await Geolocator.isLocationServiceEnabled()) return false;
       var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied)
+      if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
+      }
       if (permission != LocationPermission.whileInUse &&
-          permission != LocationPermission.always)
+          permission != LocationPermission.always) {
         return false;
+      }
       if (generation != _generation) return false;
       await _stopStream();
       if (generation != _generation) return false;
@@ -91,8 +95,9 @@ class TripLocation extends ChangeNotifier {
     } on NetworkException {
       // Keep only the latest point in memory while disconnected.
     } on ApiException catch (error) {
-      if (_trip == trip && (error.status == 401 || error.status == 403))
+      if (_trip == trip && (error.status == 401 || error.status == 403)) {
         await stop();
+      }
     } finally {
       _sending = false;
     }

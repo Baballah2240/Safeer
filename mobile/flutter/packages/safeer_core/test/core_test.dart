@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -67,6 +68,33 @@ void main() {
       await expectLater(down.get('public/cities'), throwsA(isA<NetworkException>()));
       final gateway = SafeerApi(origin: Uri.parse('https://safeer.example'), client: MockClient((_) async => http.Response('bad gateway', 502)));
       await expectLater(gateway.get('public/cities'), throwsA(isA<NetworkException>()));
+    });
+
+    test('an old response cannot clear or replace a newer signed-in session', () async {
+      final old = [Completer<http.Response>(), Completer<http.Response>()];
+      var signIns = 0;
+      final api = SafeerApi(origin: Uri.parse('https://safeer.example'), client: MockClient((request) async {
+        if (request.url.path.endsWith('/login')) {
+          final id = ++signIns;
+          return http.Response(jsonEncode({'data': {'csrfToken': 'csrf$id'}}), 201,
+              headers: {'set-cookie': 'safeer_session=session$id'});
+        }
+        if (request.url.path.endsWith('/old-0')) return old[0].future;
+        if (request.url.path.endsWith('/old-1')) return old[1].future;
+        expect(request.headers['Cookie'], 'safeer_session=session2');
+        expect(request.headers['X-CSRF-Token'], 'csrf2');
+        return http.Response(jsonEncode({'data': {}}), 200);
+      }));
+      await api.post('auth/login', {});
+      final pending = [for (var i = 0; i < old.length; i++) expectLater(api.get('old-$i'), throwsA(isA<NetworkException>()))];
+      api.clearSession();
+      await api.post('auth/login', {});
+      old[0].complete(http.Response('{}', 401));
+      old[1].complete(http.Response(jsonEncode({'data': {'csrfToken': 'old'}}), 200,
+          headers: {'set-cookie': 'safeer_session=old'}));
+      await Future.wait(pending);
+      expect(api.hasSession, isTrue);
+      await api.post('driver/checked-session', {});
     });
 
     test('forgets the session after a 401', () async {

@@ -11,6 +11,15 @@ const demo = Credential.demoPrefix;
 class CountingRepository extends DemoDriverRepository {
   CountingRepository() : super(latency: Duration.zero);
   int boards = 0;
+  int journeyCalls = 0;
+  int? journeyFailure;
+
+  @override
+  Future<void> journeyEvent(DriverTrip trip, String event) async {
+    journeyCalls++;
+    if (journeyFailure case final status?) throw ApiException(status, 'TEMPORARY_FAILURE');
+    await super.journeyEvent(trip, event);
+  }
   Completer<void>? gate;
   @override
   Future<ScanResult> board(DriverTrip trip, Credential credential) async {
@@ -72,6 +81,26 @@ void main() {
     expect(await disk.read(restartedQueue.key), isNull);
     old.dispose();
     restarted.dispose();
+  });
+
+  test('the journey queue pauses retries after rate limiting', () async {
+    final (repo, old, pending, disk) = await setUpTrip();
+    var now = DateTime.utc(2026, 12, 4);
+    final controller = BoardingController(repository: repo, trip: old.trip, pending: pending,
+      outbox: JourneyOutbox(disk, 'demo@example.invalid', old.trip), clock: () => now);
+    repo.journeyFailure = 429;
+    await controller.recordEvent('departed');
+    expect(controller.waitingJourneyCount, 1);
+    await controller.syncJourney();
+    await controller.syncJourney(retry: true);
+    expect(repo.journeyCalls, 1);
+    now = now.add(const Duration(seconds: 31));
+    repo.journeyFailure = null;
+    await controller.syncJourney();
+    expect(repo.journeyCalls, 2);
+    expect(controller.waitingJourneyCount, 0);
+    old.dispose();
+    controller.dispose();
   });
 
   test('a valid ticket boards once; scanning it again does not change the count', () async {

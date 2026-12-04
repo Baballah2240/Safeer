@@ -39,10 +39,12 @@ class SafeerApi {
   final http.Client _client;
   String? _session;
   String _csrf = '';
+  int _sessionGeneration = 0;
 
   bool get hasSession => _session != null;
 
   void clearSession() {
+    _sessionGeneration++;
     _session = null;
     _csrf = '';
   }
@@ -66,6 +68,7 @@ class SafeerApi {
       () => _client.post(_uri(path), headers: _headers(json: true, write: true, extra: headers), body: jsonEncode(body)));
 
   Future<dynamic> _send(Future<http.Response> Function() request) async {
+    final generation = _sessionGeneration;
     final http.Response response;
     try {
       response = await request().timeout(timeout);
@@ -80,6 +83,7 @@ class SafeerApi {
     } on HandshakeException catch (e) {
       throw NetworkException(e);
     }
+    if (generation != _sessionGeneration) throw NetworkException('Session changed while request was pending');
     _readCookie(response.headers['set-cookie']);
     Object? decoded;
     try {
@@ -106,7 +110,11 @@ class SafeerApi {
     final match = RegExp(r'safeer_session=([^;,]*)').firstMatch(header);
     if (match == null) return;
     final value = match.group(1)!;
-    _session = value.isEmpty ? null : value;
-    if (_session == null) _csrf = '';
+    final next = value.isEmpty ? null : value;
+    if (next != _session) {
+      _sessionGeneration++;
+      _session = next;
+      _csrf = '';
+    }
   }
 }

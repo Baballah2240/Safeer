@@ -71,6 +71,7 @@ class BoardingController extends ChangeNotifier {
   /// D122: record a journey step, then reload the trip. Returns the error, if any.
   Object? journeyError;
   bool journeyBusy = false, journeyBlocked = false;
+  DateTime? _journeyRetryAt;
   Future<bool> journey(Future<void> Function() step) async {
     if (journeyBusy) return false;
     journeyBusy = true;
@@ -142,6 +143,7 @@ class BoardingController extends ChangeNotifier {
   Future<void> syncJourney({bool retry = false}) async {
     final queue = outbox;
     if (queue == null || journeyBusy || _disposed || (journeyBlocked && !retry)) return;
+    if (_journeyRetryAt?.isAfter(_clock()) ?? false) return;
     journeyBusy = true;
     journeyBlocked = false;
     var sent = false;
@@ -163,6 +165,9 @@ class BoardingController extends ChangeNotifier {
     } on ApiException catch (error) {
       journeyError = error;
       journeyBlocked = error.status < 500 && error.status != 401 && error.status != 429;
+      if (error.status == 429 || error.status >= 500) {
+        _journeyRetryAt = _clock().add(const Duration(seconds: 30));
+      }
       if (error.status == 401) onSessionLost?.call();
     } catch (error) {
       journeyError = error;
