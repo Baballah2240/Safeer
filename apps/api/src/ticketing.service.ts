@@ -97,10 +97,13 @@ export class TicketingService {
  }
  async proof(token:string,cid:string,bid:string){uuid(bid);return this.staff(token,cid,async c=>{const row=(await c.query('SELECT * FROM safeer.payment_proof($1,$2)',[cid,bid])).rows[0];if(!row)fail('NOT_FOUND',404);return {type:row.content_type as string,data:row.data as Buffer};});}
  sale(token:string,cid:string,input:unknown){
-  const data=body(input,['tripId','seats','mobile','travelers','method','reference','key','fromIndex','toIndex','proof']),proofInput=data.proof,from=stopIndex(data.fromIndex),to=stopIndex(data.toIndex),tripId=uuid(data.tripId),labels=seatList(data.seats),mobile=mobileNumber(data.mobile),people=saleTravelers(data.travelers,labels),kind=method(data.method),reference=methodReference(kind,data.reference),access=keyHash('sale',cid,data.key),key=keyHash('payment',cid,data.key);
+  const data=body(input,['tripId','seats','mobile','travelers','method','reference','key','fromIndex','toIndex','proof']),proofInput=data.proof,from=stopIndex(data.fromIndex),to=stopIndex(data.toIndex),tripId=uuid(data.tripId),labels=seatList(data.seats),kind=method(data.method),reference=methodReference(kind,data.reference),access=keyHash('sale',cid,data.key),key=keyHash('payment',cid,data.key);
   const proof=paymentProof(kind,proofInput);
-  const request=digest(`safeer-sale-request-v1:${data.key}:`+JSON.stringify([tripId,[...labels].sort(),mobile,people,kind,reference,...(from===null&&to===null?[]:[[from,to]])]));
-  return this.staff(token,cid,async(c,actor)=>{const made=(await c.query('SELECT safeer.counter_sale($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::integer,$15::integer) AS row',[cid,actor,tripId,labels,randomUUID(),bookingReference(),access,request,mobile,JSON.stringify(people),kind,reference,key,from,to])).rows[0].row as {id:string};await attachProof(c,cid,made.id,actor,proof);return made;});
+  return this.staff(token,cid,async(c,actor)=>{
+   const country=(await c.query('SELECT safeer.company_country($1) AS row',[cid])).rows[0].row;
+   const mobile=mobileNumber(data.mobile,undefined,country),people=saleTravelers(data.travelers,labels,country);
+   const request=digest(`safeer-sale-request-v1:${data.key}:`+JSON.stringify([tripId,[...labels].sort(),mobile,people,kind,reference,...(from===null&&to===null?[]:[[from,to]])]));
+   const made=(await c.query('SELECT safeer.counter_sale($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::integer,$15::integer) AS row',[cid,actor,tripId,labels,randomUUID(),bookingReference(),access,request,mobile,JSON.stringify(people),kind,reference,key,from,to])).rows[0].row as {id:string};await attachProof(c,cid,made.id,actor,proof);return made;});
  }
  async refund(token:string,cid:string,bid:string,input:unknown){
   uuid(bid);const data=body(input,['reason','reference','key','currentPassword']),reason=text(data.reason,1,300),reference=optional(data.reference,100),key=keyHash('refund',cid,data.key);

@@ -9,12 +9,18 @@ async function setup(f,slug='boarding-demo'){
  const base='companies/'+cid,route=ok(await f.admin.request(base+'/routes','POST',{code:'R1',nameEn:'Fictional Route',nameAr:'Fictional Route',active:true,stops:cities.map(cityId=>({cityId})),...pw})).id;
  const layout=ok(await f.admin.request(base+'/fleet/layouts','POST',{code:'L1',nameEn:'Coach',nameAr:'Coach',active:true,rows:3,columns:4,seats:Array.from({length:12},(_,i)=>({row:Math.floor(i/4)+1,column:i%4+1,label:String(i+1)})),...pw})).id;
  const bus=ok(await f.admin.request(base+'/fleet/buses','POST',{code:'B1',registration:'REG B1',layoutId:layout,layoutRevision:1,active:true,...pw})).id,driver=ok(await f.admin.request(base+'/drivers','POST',{employeeCode:'D1',nameEn:'Driver',nameAr:'Driver',active:true,...pw})).id;
- const path=base+'/trips',trip=async(dates=[future()])=>{const id=ok(await f.admin.request(path,'POST',{routeId:route,dates,time:'07:00',offsets:[0,120],fareMinor:150000,...pw})).ids[0];ok(await f.admin.request(`${path}/${id}/assignment`,'POST',{busId:bus,driverId:driver,version:1,...pw}));ok(await f.admin.request(`${path}/${id}/publish`,'POST',{version:2,...pw}));return id;};
+ const path=base+'/trips';
+ const schedule=async(dates,over={})=>ok(await f.admin.request(path,'POST',{routeId:route,dates,time:'07:00',offsets:[0,120],fareMinor:150000,...over,...pw})).ids;
+ const publish=async id=>{
+  ok(await f.admin.request(`${path}/${id}/assignment`,'POST',{busId:bus,driverId:driver,version:1,...pw}));
+  ok(await f.admin.request(`${path}/${id}/publish`,'POST',{version:2,...pw}));
+ };
+ const trip=async(dates=[future()])=>{const [id]=await schedule(dates);await publish(id);return id;};
  ok(await f.admin.request(base+'/public-profile','PUT',{listed:true,aboutEn:'',aboutAr:'',version:0,...pw}),200);
  const branch=ok(await f.admin.request(base+'/branches','POST',{nameEn:'Branch',nameAr:'Branch',code:'BR1',active:true,...pw})).id;
  const station=ok(await f.admin.request(base+'/stations','POST',{nameEn:'Station',nameAr:'Station',code:'ST1',branchId:branch,active:true,...pw})).id;
  const counter=ok(await f.admin.request(base+'/counters','POST',{stationId:station,code:'c1',name:'Counter 1',...pw})).id;ok(await f.admin.request(base+'/counter/sessions','POST',{counterId:counter,openingMinor:100000}));
- return {cid,base,trip,pw,path,branch,station,bags:base+'/luggage'};
+ return {cid,base,trip,schedule,publish,pw,path,branch,station,cities,bags:base+'/luggage'};
 }
 const book=(f,tripId,seats,luggage=null)=>f.client().request('public/holds','POST',{tripId,seats,key:randomUUID(),mobile:'0912345678',travelers:seats.map(seat=>({seat,name:'Fictional Traveler '+seat,luggage}))});
 const bookingId=async(f,reference)=>(await f.migration.query('SELECT id FROM safeer.bookings WHERE reference=$1',[reference])).rows[0].id;

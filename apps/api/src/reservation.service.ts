@@ -43,16 +43,14 @@ const fullName=(value:unknown)=>{
 };
 // What a traveler says they carry. Nothing is checked until staff register a bag.
 const luggageNote=(value:unknown)=>{if(value===undefined||value===null)return null;if(typeof value!=='string'||value.length>1000||/[\u0000-\u001f\u007f]/.test(value))fail('INVALID_PASSENGERS');const note=value.trim();if(note.length>300)fail('INVALID_PASSENGERS');return note||null;};
-const optionalMobile=(value:unknown)=>value===undefined||value===null||value===''?null:mobileNumber(value);
+const optionalMobile=(value:unknown,country:unknown)=>value===undefined||value===null||value===''?null:mobileNumber(value,undefined,country);
 // One traveler for each requested seat, no more and no fewer.
-function travelers(value:unknown,labels:string[]){
+export function saleTravelers(value:unknown,labels:string[],country:unknown){
  if(!Array.isArray(value)||value.length!==labels.length)fail('INVALID_PASSENGERS');
- const rows=value.map(row=>{const data=body(row,['seat','name','mobile','luggage']);if(!labels.includes(data.seat as string))fail('INVALID_PASSENGERS');return {seat:data.seat as string,name:fullName(data.name),mobile:optionalMobile(data.mobile),luggage:luggageNote(data.luggage)};});
+ const rows=value.map(row=>{const data=body(row,['seat','name','mobile','luggage']);if(!labels.includes(data.seat as string))fail('INVALID_PASSENGERS');return {seat:data.seat as string,name:fullName(data.name),mobile:optionalMobile(data.mobile,country),luggage:luggageNote(data.luggage)};});
  if(new Set(rows.map(row=>row.seat)).size!==labels.length)fail('INVALID_PASSENGERS');
  return rows.sort((a,b)=>a.seat.localeCompare(b.seat));
 }
-
-export const saleTravelers=(value:unknown,labels:string[])=>travelers(value,labels);
 
 @Injectable()
 export class ReservationService implements OnModuleInit,OnModuleDestroy {
@@ -108,7 +106,7 @@ export class ReservationService implements OnModuleInit,OnModuleDestroy {
  private static reference(value:unknown){const code=typeof value==='string'?value.trim().toUpperCase():'';if(!referencePattern.test(code))fail('NOT_FOUND',404);return code;}
  // Holds use the shared service lock so different trips never wait on each other. Each trip is serialized by its own row lock.
  async hold(input:unknown,client:string){
-  const data=body(input,['tripId','seats','key','mobile','travelers','fromIndex','toIndex']),tripId=uuid(data.tripId),labels=seatLabels(data.seats),access=accessHash(data.key),mobile=mobileNumber(data.mobile,undefined,await this.one('SELECT safeer.trip_country($1) AS row',[tripId])),people=travelers(data.travelers,labels),from=stopIndex(data.fromIndex),to=stopIndex(data.toIndex);
+  const data=body(input,['tripId','seats','key','mobile','travelers','fromIndex','toIndex']),tripId=uuid(data.tripId),labels=seatLabels(data.seats),access=accessHash(data.key),country=await this.one('SELECT safeer.trip_country($1) AS row',[tripId]),mobile=mobileNumber(data.mobile,undefined,country),people=saleTravelers(data.travelers,labels,country),from=stopIndex(data.fromIndex),to=stopIndex(data.toIndex);
   // The journey is part of the request, so a retry with other stops is refused instead of returning the first hold.
   const request=digest('safeer-request-v1:'+data.key+JSON.stringify([tripId,[...labels].sort(),mobile,people,...(from===null&&to===null?[]:[[from,to]])]));
   // A retry of a hold that already exists costs nothing, so a lost reply can always be recovered.
@@ -225,7 +223,7 @@ export class ReservationService implements OnModuleInit,OnModuleDestroy {
   await this.audit(c,cid,actor,'booking.viewed',bid);return {...row,paymentChoice:choice};
  });}
  async correct(token:string,cid:string,bid:string,input:unknown){
-  uuid(cid);uuid(bid);const data=body(input,['mobile','travelers','seats','reason','version','currentPassword']),labels=seatLabels(data.seats),reason=text(data.reason,1,300),expected=version(data.version),mobile=mobileNumber(data.mobile,undefined,await this.one('SELECT safeer.company_country($1) AS row',[cid])),people=travelers(data.travelers,labels);
+  uuid(cid);uuid(bid);const data=body(input,['mobile','travelers','seats','reason','version','currentPassword']),labels=seatLabels(data.seats),reason=text(data.reason,1,300),expected=version(data.version),country=await this.one('SELECT safeer.company_country($1) AS row',[cid]),mobile=mobileNumber(data.mobile,undefined,country),people=saleTravelers(data.travelers,labels,country);
   await this.identity.reauthenticate(token,data.currentPassword);
   return this.staff(token,cid,async(c,actor)=>{
    if(!(await c.query('SELECT safeer.staff_update_travelers($1,$2,$3,$4,$5,$6,$7) AS ok',[cid,bid,actor,expected,mobile,JSON.stringify(people),reason])).rows[0].ok)fail('NOT_FOUND',404);

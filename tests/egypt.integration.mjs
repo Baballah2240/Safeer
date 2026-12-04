@@ -16,7 +16,7 @@ test('an Egyptian company runs end to end in EGP and Cairo time',()=>identityFix
  const billing=ok(await f.admin.request(s.base+'/billing'),200);assert.equal(billing.countryPrice.currency,'EGP');
  // Trips, booking with an Egyptian number.
  const trip=await s.trip();assert.equal((await f.migration.query('SELECT currency,timezone FROM safeer.trips WHERE id=$1',[trip])).rows[0].currency,'EGP');
- const held=ok(await f.client().request('public/holds','POST',{tripId:trip,seats:['1'],key:randomUUID(),mobile:'01012345678',travelers:[{seat:'1',name:'Fictional Traveler',luggage:null}]}));
+ const held=ok(await f.client().request('public/holds','POST',{tripId:trip,seats:['1'],key:randomUUID(),mobile:'01012345678',travelers:[{seat:'1',name:'Fictional Traveler',mobile:'01012345678',luggage:null}]}));
  const pub=ok(await f.client().request('public/trips/'+trip),200);assert.equal(pub.currency||pub.trip?.currency,'EGP');
  // Station counter: a cashier opens a session and takes cash for the EGP booking.
  const counter=ok(await f.admin.request(s.base+'/counters','POST',{stationId:s.station,code:'c2',name:'Counter 2',...pw})).id;
@@ -28,6 +28,9 @@ test('an Egyptian company runs end to end in EGP and Cairo time',()=>identityFix
  const paid=await cashier.request(`${s.base}/bookings/${bid}/pay`,'POST',{method:'cash',key:randomUUID()});
  assert.equal(paid.status,201,'an Egyptian station takes cash: '+paid.raw);
  assert.equal((await f.migration.query("SELECT currency FROM safeer.payments WHERE booking_id=$1",[bid])).rows[0].currency,'EGP');
+ const walkIn={tripId:trip,seats:['2'],mobile:'01012345678',travelers:[{seat:'2',name:'Fictional Walk-in',mobile:'01012345678'}],method:'cash',key:randomUUID()};
+ const sold=ok(await cashier.request(s.base+'/counter/sales','POST',walkIn));
+ assert.equal((await f.migration.query('SELECT mobile FROM safeer.booking_contacts WHERE booking_id=$1',[sold.id])).rows[0].mobile,'+201012345678');
  // Parcel prices for a company are in its currency.
  const price=ok(await f.admin.request(s.base+'/shipments/prices','POST',{category:'small',priceMinor:5000,active:true}),201);
  assert.equal(price.currency,'EGP','parcel prices use the company currency');

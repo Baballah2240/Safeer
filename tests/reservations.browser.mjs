@@ -86,5 +86,27 @@ try{await identityFixture(async f=>{
   writeFileSync(join(shots,`${theme}-${lang}-${name}-${width}.png`),Buffer.from((await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
   assert.deepEqual(await evaluate('window.__errors'),[],`${theme}/${lang}/${name}/${width}`);
  }}}
+ // On a phone, find and reserve the direct international departure through the public UI.
+ const company=need(await f.admin.request(base)).company;
+ need(await f.admin.request(base,'PATCH',{...company,id:undefined,operatingCountries:['EG'],...pw}));
+ const cairo=need(await f.admin.request('cities','POST',{
+  code:'CAI',nameEn:'Cairo',nameAr:'Cairo',countryCode:'EG',active:true,...pw,
+ })).id;
+ const crossRoute=need(await f.admin.request(base+'/routes','POST',{
+  code:'CROSS',nameEn:'Khartoum to Cairo',nameAr:'Khartoum to Cairo',active:true,stops:[{cityId:cities[0]},{cityId:cairo}],...pw,
+ })).id;
+ const cross=need(await f.admin.request(base+'/trips','POST',{
+  routeId:crossRoute,dates:[day(10)],time:'07:00',offsets:[0,720],fareMinor:350000,...pw,
+ })).ids[0];
+ need(await f.admin.request(`${base}/trips/${cross}/assignment`,'POST',{busId:bus,driverId:driver,version:1,...pw}));
+ need(await f.admin.request(`${base}/trips/${cross}/publish`,'POST',{version:2,...pw}));
+ await send('Page.navigate',{url:web.origin+'/marketplace?lang=en&from=KRT&to=CAI&date='+day(10)});
+ await until('document.querySelectorAll(".market-book").length===1&&document.body.textContent.includes("Cairo")');
+ await click('.market-book');await until(`Boolean(document.querySelector('${seat(1)}'))`);
+ assert.equal(await evaluate('location.pathname'),'/trip/'+cross);
+ await click(seat(1));await typeDetails();await fill('#market-mobile','+201012345678');
+ await click('#market-hold');await until('Boolean(document.querySelector(".market-reference"))');
+ assert.ok(await evaluate('document.body.textContent.includes("+201012345678")'));
+ assert.deepEqual(await evaluate('window.__errors'),[]);
  console.log(`Section 08 ${built?'built':'source'} browser passed: seat selection, a seat lost to another passenger, hold reference and server-timed countdown, reload, staff view and release, passenger release, other-device refusal, 48 bilingual/theme/layout combinations and no browser or security-policy errors.`);
 },{webOrigin:web.origin});}finally{await browser?.close();await web.close();}

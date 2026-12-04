@@ -483,3 +483,7 @@ A Super Administrator designates an active company member to view the company's 
 ### D153 Egypt international pilot and company country access
 
 The first international corridor is Sudan and Egypt in both directions. Existing domestic operations and tickets retain their geography during migration. A company operates in its home country and additional countries set by the Super Administrator. Route, station, trip and connection writes enforce the country rules. A country used by an active station, active route or published trip cannot be removed. Connections use local clocks and destination-specific guidance and remain preview-only.
+
+## D154 (2026-12-05) - Multi-trip corridor booking verification
+
+The integration suite runs four domestic Sudan departures and four Sudan-to-Egypt departures against disposable PostgreSQL. It checks concurrent seat holds, conflict handling, retries, counter payments and ticket printing. Country-specific local phone normalization now applies consistently to the booking contact and travelers in public holds, staff corrections and counter sales. International-format numbers continue to work across the corridor. Linked bus changes remain preview-only.
