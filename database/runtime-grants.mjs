@@ -48,6 +48,7 @@ export async function grantIdentityRuntime(client,role){
     GRANT SELECT ON safeer.company_invoices TO "${role}";
     GRANT SELECT,INSERT,DELETE ON safeer.route_fares TO "${role}";
     GRANT EXECUTE ON FUNCTION safeer.trip_hold_minutes(safeer.trips) TO "${role}";
+    GRANT EXECUTE ON FUNCTION safeer.schedule_connection(uuid,uuid,uuid,text,int,text),safeer.public_trip_connection(uuid),safeer.public_connection_rows(text,text,date,text) TO "${role}";
     GRANT EXECUTE ON FUNCTION safeer.platform_audit_history() TO "${role}";
     GRANT EXECUTE ON FUNCTION safeer.public_payment_choice(text,text),safeer.public_payment_submit(text,text,text,text,text,bytea),safeer.staff_payment_choice(uuid,uuid,boolean),safeer.staff_payment_review(uuid,uuid,boolean),safeer.staff_bankak_reference(uuid,uuid),safeer.bankak_review_policy(uuid,boolean) TO "${role}";
     GRANT EXECUTE ON FUNCTION safeer.payment_proof_attach(uuid,uuid,uuid,text,bytea),safeer.payment_proof(uuid,uuid) TO "${role}";

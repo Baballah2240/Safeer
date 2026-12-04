@@ -45,10 +45,13 @@ export class TripService {
  });}
  // Repeating dates save together or not at all.
  async create(token:string,cid:string,input:unknown){
-  uuid(cid);const data=body(input,['routeId','dates','time','offsets','fareMinor','currency','holdHours','currentPassword']);
+  uuid(cid);const data=body(input,['routeId','dates','time','offsets','fareMinor','currency','holdHours','connection','currentPassword']);
+  const requested=data.connection===undefined?null:body(data.connection,['nextTripId','meetingPoint','minimumMinutes','borderCrossing']);
+  const connection=requested?[uuid(requested.nextTripId),text(requested.meetingPoint,1,180),Number(requested.minimumMinutes),text(requested.borderCrossing,1,100)] as const:null;
+  if(connection&&(!Number.isSafeInteger(connection[2])||connection[2]<15||connection[2]>720))fail('INVALID_CONNECTION');
   const hold=holdHours(data.holdHours),routeId=uuid(data.routeId),time=clock(data.time),minutes=offsets(data.offsets),amount=fare(data.fareMinor),currency=text(data.currency??(await this.db.pool.query('SELECT safeer.company_currency($1) AS c',[cid])).rows[0]?.c??'SDG',3,3).toUpperCase();
   if(!/^[A-Z]{3}$/.test(currency)||!Array.isArray(data.dates)||data.dates.length<1||data.dates.length>31)fail('INVALID_INPUT');
-  const dates=data.dates.map(day);if(new Set(dates).size!==dates.length)fail('INVALID_INPUT');
+  const dates=data.dates.map(day);if(connection&&dates.length!==1)fail('INVALID_CONNECTION');if(new Set(dates).size!==dates.length)fail('INVALID_INPUT');
   await this.identity.reauthenticate(token,data.currentPassword);
   return this.run(token,async(c,p)=>{
    await this.access(c,cid,true);
@@ -60,7 +63,8 @@ export class TripService {
     const id=randomUUID();
     await c.query(`INSERT INTO safeer.trips(id,company_id,route_id,route_version,route_code,route_name_en,route_name_ar,stop_count,timezone,departure_at,arrival_at,fare_minor,currency,created_by,hold_minutes) SELECT $1,$2,$3,0,'','','',2,$4,d,d+make_interval(mins=>$5::int),$6,$7,$8,$11 FROM (SELECT ($9::date+$10::time) AT TIME ZONE $4::text AS d) x`,[id,cid,routeId,zone,minutes.at(-1),amount,currency,p.id,date,time,hold]);
     for(const [index,value] of minutes.entries())await c.query("INSERT INTO safeer.trip_stops(company_id,trip_id,stop_index,offset_minutes,city_id,city_name_en,city_name_ar) SELECT $1,$2,$3,$4,s.city_id,'','' FROM safeer.route_stops s WHERE s.company_id=$1 AND s.route_id=$5 AND s.stop_index=$3",[cid,id,index,value,routeId]);
-    await this.audit(c,cid,p,'trip.created',id);ids.push(id);
+    if(connection)await c.query('SELECT safeer.schedule_connection($1,$2,$3,$4,$5,$6)',[cid,id,...connection]);
+    await this.audit(c,cid,p,connection?'trip.connection_scheduled':'trip.created',id);ids.push(id);
    }
    await c.query('SET CONSTRAINTS ALL IMMEDIATE');return {ids};
   },true);

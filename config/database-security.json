@@ -248,6 +248,7 @@
       "privileges": []
     },
     "passenger_payment_choices": {"rls": true, "privileges": []},
+    "trip_connections": {"rls": true,"privileges": []},
     "payment_proofs": {
       "rls": true,
       "privileges": []
@@ -545,6 +546,9 @@
     "safeer.public_trip(uuid,integer,integer)",
     "safeer.counter_trip(uuid,uuid,integer,integer)",
     "safeer.trip_hold_minutes(safeer.trips)",
+    "safeer.schedule_connection(uuid,uuid,uuid,text,int,text)",
+    "safeer.public_trip_connection(uuid)",
+    "safeer.public_connection_rows(text,text,date,text)",
     "safeer.platform_audit_history()",
     "safeer.public_payment_choice(text,text)",
     "safeer.public_payment_submit(text,text,text,text,text,bytea)",

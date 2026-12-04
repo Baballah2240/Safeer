@@ -21,11 +21,11 @@ export class PublicService {
  async company(slug:string){
   if(slug.length>60||!slugPattern.test(slug))fail('NOT_FOUND',404);
   const [company]=await this.rows('SELECT safeer.public_companies($1) AS row',[slug]);if(!company)fail('NOT_FOUND',404);
-  return {company,trips:await this.rows('SELECT safeer.public_trips(NULL,NULL,NULL,$1) AS row',[slug])};
+  return {company,trips:await this.rows('SELECT row FROM safeer.public_trips(NULL,NULL,NULL,$1) AS row WHERE safeer.public_trip_connection((row->>$$id$$)::uuid) IS NULL UNION ALL SELECT safeer.public_connection_rows(NULL,NULL,NULL,$1)',[slug])};
  }
  async trips(query:Record<string,unknown>){
   const from=filter(query.from,codePattern),to=filter(query.to,codePattern),day=date(query.date);
-  return {items:await this.rows('SELECT safeer.public_trips($1,$2,$3::date,NULL) AS row',[from,to,day])};
+  return {items:await this.rows('SELECT row FROM safeer.public_trips($1,$2,$3::date,NULL) AS row WHERE safeer.public_trip_connection((row->>$$id$$)::uuid) IS NULL UNION ALL SELECT safeer.public_connection_rows($1,$2,$3::date,NULL)',[from,to,day])};
  }
  private async run<T>(token:string,cid:string,action:(c:PoolClient,p:Principal)=>Promise<T>,write=false){
   return this.db.transaction(async c=>{

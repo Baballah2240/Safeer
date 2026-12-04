@@ -1,5 +1,7 @@
 // English text: staff-errors (moved from src/staff-i18n.js). Keys are the English text or a code; values are what is shown.
 export default {
+"INVALID_CONNECTION":"Check the transfer stop, onward departure and time between the buses.",
+"CONNECTION_BOOKING_NOT_OPEN":"Through-ticket booking is not open yet.",
  "INVALID_COUNTRY": "This country is not supported yet.",
  "INVALID_PHONE": "Enter a valid phone number, such as +249 912 345 678 or 0912345678.",
  "ROUTE_STATION_CITY": "The chosen station is not in the city chosen for this stop. Pick a station in the same city, or set the station city in Branches & stations.",

@@ -27,6 +27,34 @@ const one=async(f,s,over)=>ok(await f.admin.request(s.path,'POST',s.trip(over)))
 const get=async(f,s,id)=>ok(await f.admin.request(`${s.path}/${id}`),200);
 const assign=(f,s,id,version,busId,driverId,reason)=>f.admin.request(`${s.path}/${id}/assignment`,'POST',{busId,driverId,reason,version,...s.pw});
 
+test('a connecting journey appears under its final destination and blocks partial sales',async()=>identityFixture(async f=>{
+ const s=await setup(f,'connect'),publicClient=f.client();
+ const egypt=ok(await f.admin.request('cities','POST',{code:'CONNECT_EG',nameEn:'Egypt Stop',nameAr:'Egypt Stop',countryCode:'EG',active:true,...s.pw})).id;
+ const routeId=ok(await f.admin.request(s.base+'/routes','POST',{code:'ONWARD',nameEn:'Onward Route',nameAr:'Onward Route',active:true,stops:[{cityId:s.cities[2]},{cityId:egypt}],...s.pw})).id;
+ const nextTripId=await one(f,s,{routeId,time:'11:30',offsets:[0,180]});
+ const connection={nextTripId,meetingPoint:'Terminal meeting point',borderCrossing:'Argeen',minimumMinutes:120};
+ assert.equal((await f.admin.request(s.path,'POST',s.trip({connection}))).error.code,'INVALID_CONNECTION');
+ const first=await one(f,s,{connection:{...connection,minimumMinutes:60}});
+ await Promise.all([first,nextTripId].map(async (id,index)=>{
+  ok(await assign(f,s,id,1,await s.bus('C'+index),await s.driver('D'+index)));
+  ok(await f.admin.request(s.path+'/'+id+'/publish','POST',{version:2,...s.pw}));
+ }));
+ ok(await f.admin.request(s.base+'/public-profile','PUT',{listed:true,aboutEn:'',aboutAr:'',version:0,...s.pw}),200);
+ const result=ok(await publicClient.request('public/trips?from=CONNECT_AA&to=CONNECT_EG'),200).items;
+ assert.equal(result.length,1);
+ assert.equal(result[0].id,first);
+ assert.equal(result[0].connection.toCountry,'EG');
+ assert.equal(result[0].connection.firstBus,'C0');
+ assert.equal(result[0].connection.nextBus,'C1');
+ assert.equal(result[0].connection.ready,true);
+ const detail=ok(await publicClient.request('public/trips/'+first),200);
+ assert.equal(detail.connection.meetingPoint,connection.meetingPoint);
+ assert.deepEqual(detail.seats,[]);
+ const hold=await publicClient.request('public/holds','POST',{tripId:first,seats:['S1'],key:randomUUID(),mobile:'0912345678',travelers:[{seat:'S1',name:'Fictional Traveler'}]});
+ assert.equal(hold.status,409,hold.raw);
+ assert.equal(hold.error.code,'CONNECTION_BOOKING_NOT_OPEN');
+}));
+
 test('a trip snapshots its route and later route edits cannot rewrite it',async()=>identityFixture(async f=>{
  const s=await setup(f),id=await one(f,s);let d=await get(f,s,id);
  assert.equal(d.trip.status,'draft');assert.equal(d.trip.date,future());assert.equal(d.trip.time,'07:00');assert.equal(d.trip.routeCode,'DIRECT');assert.deepEqual(d.stops.map(x=>x.offsetMinutes),[0,60,180]);assert.equal(d.stops[1].cityNameEn,'City BB');

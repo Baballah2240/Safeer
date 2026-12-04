@@ -87,7 +87,7 @@ export class ReservationService implements OnModuleInit,OnModuleDestroy {
   return {...row,paymentChoice,cardPayment:card,tickets:(row.tickets as Array<Record<string,unknown>>).map(({qrToken,...ticket})=>({...ticket,...(typeof qrToken==='string'?{qr:ticketQr(qrToken)}:{})}))};
  }
  // D89: the trip page for one journey (from and to are stop indexes; missing means the whole trip).
- async trip(id:string,from?:unknown,to?:unknown){uuid(id);const row=await this.one('SELECT safeer.public_trip($1,$2::integer,$3::integer) AS row',[id,stopIndex(from),stopIndex(to)]);if(!row)fail('NOT_FOUND',404);return row;}
+ async trip(id:string,from?:unknown,to?:unknown){uuid(id);const row=await this.one('SELECT safeer.public_trip($1,$2::integer,$3::integer) AS row',[id,stopIndex(from),stopIndex(to)]);if(!row)fail('NOT_FOUND',404);const connection=await this.one('SELECT safeer.public_trip_connection($1) AS row',[id]);return connection?{...row,connection,seats:[],seatsLeft:0}:row;}
  // Counts seats, not requests, so one client cannot hold whole buses a few requests at a time.
  private async throttle(client:string,seats:number){if(await this.spend('hold:'+client,seats)>120)fail('RATE_LIMITED',429,'Please wait and try again.');}
  private async spend(name:string,amount:number){

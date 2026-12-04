@@ -456,3 +456,8 @@ Use shared, theme-aware skeleton cards for Booking, saved trips, Driver, Staff a
 ### D147 ? Audit and passenger payment evidence
 
 Expose named platform and company actions to the Super Administrator. Default new schedules and company forms to Bawaba's two-hour hold. Retain existing configured deadlines and counter cash settlement. Passenger Bankak proof is attached to its booking and verified by staff before payment is recorded.
+
+
+### D148 Planned bus changes
+
+Safeer previews a same-company connection between two scheduled trips. The transfer validates the shared stop and minimum window. A database guard keeps the first leg closed to booking while through-ticket inventory, payment and boarding credentials are pending. See [Connecting journeys](workflows/CONNECTING_JOURNEYS.md).

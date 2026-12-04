@@ -1,5 +1,14 @@
 // Arabic text: staff (moved from src/staff-i18n.js). Keys are the English text or a code; values are what is shown.
 export default {
+"Will passengers change buses?":"هل سيغيّر الركاب الحافلة؟",
+"Bus change":"تبديل الحافلة",
+"Schedule the onward bus first and choose a single departure date.":"جدوِل الحافلة التالية أولاً واختر تاريخ مغادرة واحداً.",
+"Onward trip":"الرحلة التالية",
+"Meeting point":"نقطة الالتقاء",
+"Minimum transfer minutes":"الحد الأدنى للتبديل بالدقائق",
+"Border crossing":"المعبر الحدودي",
+"INVALID_CONNECTION":"تحقق من نقطة التبديل وموعد الرحلة التالية والوقت بين الرحلتين.",
+"CONNECTION_BOOKING_NOT_OPEN":"حجز الرحلة المتصلة غير متاح حالياً.",
  "Latest 100 recorded platform and company actions.": "آخر ١٠٠ إجراء مسجّل على المنصة وفي الشركات.",
  "Person": "الشخص",
  "Recorded at": "وقت التسجيل",
