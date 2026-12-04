@@ -3,6 +3,7 @@ import 'package:safeer_core/safeer_core.dart';
 
 import 'src/app.dart';
 import 'src/session.dart';
+import 'src/trip_location.dart';
 
 /// Safeer Driver entry point (D74). Debug builds use labelled demo data unless
 /// --dart-define=SAFEER_DATA=live is given; release builds use the live site.
@@ -20,7 +21,8 @@ Future<void> main() async {
   // D126: offered inside the app when the website publishes a newer version (release builds only).
   if (!config.demo) settings.updater = AppUpdater(flavor: 'driver', versionCode: driverVersionCode, origin: config.origin);
   final DriverRepository repository = config.demo ? DemoDriverRepository() : LiveDriverRepository(SafeerApi(origin: config.origin));
-  final session = DriverSession(repository: repository, pending: PendingScans(store), lock: settings.lock, vault: SecureDeviceStore());
+  final session = DriverSession(repository: repository, pending: PendingScans(store), lock: settings.lock, vault: SecureDeviceStore(), journeyStore: SecureDeviceStore(),
+    location: repository is LiveDriverRepository ? TripLocation(repository) : null);
   await session.load();
   runApp(DriverApp(session: session, settings: settings, config: config));
 }

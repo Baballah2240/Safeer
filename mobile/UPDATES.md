@@ -451,3 +451,5 @@ Booking startup and saved trips, Driver loading/refresh, Staff workspace loading
 Validation: 28 unit tests, build/docs checks, 32 delayed-request shimmer layouts, Staff (32), Driver (40), Booking (40), Tracking (16) and login browser regressions passed. Verified Arabic/English, light/dark, reduced motion, request completion and visible mastheads. Native metadata was saved without changing the published app versions.
 
 - Pending passenger app update. The open ticket screen refreshes its saved pass when the app resumes and periodically while the screen is visible. This lets a passenger load a replacement boarding QR using the original booking. No APK published for this change.
+
+- Flutter 0.28.0, local build. Passenger and Driver trip cards use glass surfaces with a solid high-contrast fallback. Driver journey actions queue in encrypted device storage and retry after reconnect or app resume. Active-trip location uses opt-in Android foreground notifications and a separately designated company owner.

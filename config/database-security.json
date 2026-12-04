@@ -248,6 +248,8 @@
       "privileges": []
     },
     "passenger_payment_choices": {"rls": true, "privileges": []},
+    "trip_location_owners": {"rls": true,"privileges": []},
+    "trip_locations": {"rls": true,"privileges": []},
     "trip_connections": {"rls": true,"privileges": ["SELECT"]},
     "payment_proofs": {
       "rls": true,
@@ -552,6 +554,10 @@
     "safeer.trip_hold_minutes(safeer.trips)",
     "safeer.schedule_connection(uuid,uuid,uuid,text,int,text)",
     "safeer.public_trip_connection(uuid)",
+    "safeer.set_trip_location_owner(uuid,uuid)",
+    "safeer.driver_share_location(uuid,uuid,double precision,double precision)",
+    "safeer.owner_trip_location(uuid,uuid)",
+    "safeer.erase_stale_trip_locations()",
     "safeer.public_connection_rows(text,text,date,text)",
     "safeer.platform_audit_history()",
     "safeer.public_payment_choice(text,text)",

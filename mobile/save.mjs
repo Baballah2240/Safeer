@@ -6,7 +6,9 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-const args=process.argv.slice(2);if(args.length>1||args.some(a=>!['--driver-only','--passenger-only'].includes(a)))throw Error('Use mobile:save [--driver-only|--passenger-only].');
+const options=process.argv.slice(2);
+const localOnly=options.includes('--local-only'),args=options.filter(a=>a!=='--local-only');
+if(options.length!==new Set(options).size||args.length>1||args.some(a=>!['--driver-only','--passenger-only'].includes(a)))throw Error('Use mobile:save [--driver-only|--passenger-only] [--local-only].');
 const only=args[0]==='--driver-only'?'driver':args[0]==='--passenger-only'?'booking':null;
 // The certificate of the private Safeer upload key: every published APK must carry it, or phones refuse the update.
 const uploadCertificate='a19fb6c1832196283aa3cf342ac4c2aa78b56d736702f8bccca1d8fcf8df7205';
@@ -38,7 +40,11 @@ for(const flavor of only?[only]:['driver','booking']){
  saved.push({applicationId,app,versionCode,versionName,filename,bytes:bytes.length,sha256});
 }
 const manifest=only?`latest-${only==='booking'?'passenger':'driver'}.json`:'latest.json';
-writeFileSync(join(out,manifest),JSON.stringify({channel:'website',builtAt:new Date().toISOString(),sourceCommit:dirty?null:git('rev-parse','HEAD'),packagingCommit:git('rev-parse','HEAD'),sourceDirty:dirty,serverOrigin:'https://safeer.mohbaba.online',signingCertificateSha256:uploadCertificate,apps:saved},null,2)+'\n');
+writeFileSync(join(out,manifest),JSON.stringify({channel:localOnly?'local':'website',builtAt:new Date().toISOString(),sourceCommit:dirty?null:git('rev-parse','HEAD'),packagingCommit:git('rev-parse','HEAD'),sourceDirty:dirty,serverOrigin:'https://safeer.mohbaba.online',signingCertificateSha256:uploadCertificate,apps:saved},null,2)+'\n');
+if(localOnly){
+ console.log('Saved signed APKs, SHA-256 files and '+manifest+' for local testing.');
+ process.exit(0);
+}
 const previous=(await import(new URL('../src/app-release.js?save='+Date.now(),import.meta.url))).appRelease;
 const entries=Object.fromEntries(saved.map(a=>{const flavor=a.applicationId.split('.').pop(),tag='v'+a.versionName;return[flavor,{versionName:a.versionName,versionCode:a.versionCode,tag,releasePage:'https://github.com/Baballah2240/Safeer/releases/tag/'+tag,url:'https://github.com/Baballah2240/Safeer/releases/download/'+tag+'/'+a.filename,sha256:a.sha256,bytes:a.bytes}];}));
 // Keep the top-level fields on the Booking (Passenger) release: a Driver-only update must never change them.

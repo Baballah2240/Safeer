@@ -33,11 +33,11 @@ class GlassPanel extends StatelessWidget {
 
 /// Solid, high-contrast surface for tickets, seat maps, passenger lists and scan results.
 class SolidCard extends StatelessWidget {
-  const SolidCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.highlight = false, this.semanticLabel});
+  const SolidCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.highlight = false, this.semanticLabel, this.glass = false});
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
-  final bool highlight;
+  final bool highlight, glass;
   final String? semanticLabel;
   @override
   Widget build(BuildContext context) {
@@ -48,11 +48,25 @@ class SolidCard extends StatelessWidget {
     );
     Widget content = Padding(padding: padding, child: child);
     if (semanticLabel != null) content = Semantics(label: semanticLabel, button: onTap != null, onTap: onTap, excludeSemantics: true, child: content);
+    final frosted = glass && !MediaQuery.highContrastOf(context);
+    if (frosted) {
+      content = Ink(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [p.paper.withValues(alpha: .97), p.raised.withValues(alpha: .86)],
+          ),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+      );
+    }
     return Material(
-      color: p.paper,
+      color: frosted ? Colors.transparent : p.paper,
       shape: shape,
       clipBehavior: Clip.antiAlias,
-      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+      child: frosted || onTap == null ? content : InkWell(onTap: onTap, child: content),
     );
   }
 }

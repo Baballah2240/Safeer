@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safeer_core/safeer_core.dart';
 import 'package:safeer_driver/src/boarding_controller.dart';
+import 'package:safeer_driver/src/journey_outbox.dart';
 
 const demo = Credential.demoPrefix;
 
@@ -40,6 +41,39 @@ Future<void> settle(BoardingController c) async {
 }
 
 void main() {
+  test('offline journey actions survive a restart and replay in order once', () async {
+    final (repo, old, pending, disk) = await setUpTrip();
+    final trip = old.trip;
+    const account = 'demo@example.invalid';
+    final controller = BoardingController(repository: repo, trip: trip, pending: pending,
+      outbox: JourneyOutbox(disk, account, trip));
+    await controller.load();
+    repo.offline = true;
+    expect(await controller.recordEvent('departed'), true);
+    expect(await controller.reportIncident('breakdown', 'Fictional mechanical stop'), true);
+    expect(await controller.recordEvent('arrived'), true);
+    expect(controller.progress?.started, true);
+    expect(controller.progress?.arrived, true);
+    expect(controller.manifest?.progress?.started, false);
+    final before = controller.outbox!.actions.map((action) => action.id).toList();
+    controller.dispose();
+
+    final restartedQueue = JourneyOutbox(disk, account, trip);
+    await restartedQueue.load();
+    expect(restartedQueue.actions.map((action) => action.id), before);
+    expect((await disk.read(JourneyOutbox(disk, 'other@example.invalid', trip).key)), isNull);
+
+    repo.offline = false;
+    final restarted = BoardingController(repository: repo, trip: trip, pending: pending, outbox: restartedQueue);
+    await restarted.syncJourney();
+    expect(restarted.waitingJourneyCount, 0);
+    expect(restarted.manifest?.progress?.started, true);
+    expect(restarted.manifest?.progress?.arrived, true);
+    expect(await disk.read(restartedQueue.key), isNull);
+    old.dispose();
+    restarted.dispose();
+  });
+
   test('a valid ticket boards once; scanning it again does not change the count', () async {
     final (repo, c, _, _) = await setUpTrip();
     final before = c.boardedCount;
@@ -89,6 +123,15 @@ void main() {
     final r = await c.scan('https://example.com/not-a-ticket');
     expect(r!.status, ScanStatus.notSafeer);
     expect(repo.boards, 0);
+  });
+
+  test('offline verification never queues a boarding action', () async {
+    final (repo, controller, pending, _) = await setUpTrip();
+    repo.offline = true;
+    final result = await controller.check(DemoDriverRepository.sampleValid);
+    expect(result?.status, ScanStatus.failed);
+    expect(pending.items, isEmpty);
+    controller.dispose();
   });
 
   test('offline scans are pending, never counted, kept across a restart and boarded once on reconnect', () async {

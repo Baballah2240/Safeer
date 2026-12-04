@@ -123,6 +123,7 @@ class ActiveTripCard extends StatelessWidget {
         final (icon, label, tone) = journeyBadge(s, trip, m);
         final boarded = controller.boardedCount, expected = controller.expectedCount;
         return SolidCard(
+          glass: true,
           highlight: true,
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -187,6 +188,7 @@ class _TripRow extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final departs = SafeerFormat.inZone(trip.departureAt, trip.timezone);
     return SolidCard(
+      glass: true,
       onTap: onTap,
       semanticLabel: '${trip.route.pick(s.isArabic)}${f.comma}${f.dayTime(departs)}${f.comma}${s.coach} ${trip.bus}',
       child: Row(children: [

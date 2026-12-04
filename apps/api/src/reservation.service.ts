@@ -73,6 +73,7 @@ export class ReservationService implements OnModuleInit,OnModuleDestroy {
  }
  // Retention: names and numbers go 90 days after the trip ends (D31). Runs on start and hourly. Short batches drain a backlog without one long transaction.
  erase(){return this.job('retention',async()=>{
+   await this.db.pool.query('SELECT safeer.erase_stale_trip_locations()');
    for(let batch=0;batch<200;batch++){if((await this.db.pool.query('SELECT safeer.erase_due_passenger_data() AS n')).rows[0].n<500)break;}
    await this.db.pool.query('DELETE FROM safeer.auth_throttles WHERE resets_at<=clock_timestamp()');
   });}

@@ -1,6 +1,9 @@
 package sd.safeer.driver
 
+import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
@@ -18,6 +21,17 @@ import java.io.File
 // D130: "safeer/sound" plays the scan result tone: ok = one short beep, check = two beeps, bad = long low alert.
 class MainActivity : FlutterFragmentActivity() {
     private var tones: ToneGenerator? = null
+    private var notificationRequest: MethodChannel.Result? = null
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode == 913) {
+            notificationRequest?.success(results.firstOrNull() == PackageManager.PERMISSION_GRANTED && notificationsEnabled())
+            notificationRequest = null
+        }
+    }
+
+    private fun notificationsEnabled() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 
     override fun onDestroy() {
         tones?.release()
@@ -27,6 +41,17 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safeer/location").setMethodCallHandler { call, result ->
+            when {
+                call.method != "notificationPermission" -> result.notImplemented()
+                notificationsEnabled() -> result.success(true)
+                Build.VERSION.SDK_INT < 33 || notificationRequest != null -> result.success(false)
+                else -> {
+                    notificationRequest = result
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 913)
+                }
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safeer/sound").setMethodCallHandler { call, result ->
             try {
                 val gen = tones ?: ToneGenerator(AudioManager.STREAM_MUSIC, 100).also { tones = it }

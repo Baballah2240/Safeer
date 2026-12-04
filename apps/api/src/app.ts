@@ -127,6 +127,7 @@ class TripController {
  @Get() list(@Req() req:Request,@Param('id') id:string,@Query('from') from:string|undefined){return this.trips.trips(token(req),id,from).then(reply);}
  @Post() create(@Req() req:Request,@Param('id') id:string,@Body() data:unknown){return this.trips.create(token(req),id,data).then(reply);}
  @Get(':rid') detail(@Req() req:Request,@Param('id') id:string,@Param('rid') rid:string){return this.trips.detail(token(req),id,rid).then(reply);}
+ @Put('location-owner') locationOwner(@Req() req:Request,@Param('id') id:string,@Body() data:unknown){return this.trips.setLocationOwner(token(req),id,data).then(reply);}
  @Patch(':rid') update(@Req() req:Request,@Param('id') id:string,@Param('rid') rid:string,@Body() data:unknown){return this.trips.update(token(req),id,rid,data).then(reply);}
  @Post(':rid/assignment') assign(@Req() req:Request,@Param('id') id:string,@Param('rid') rid:string,@Body() data:unknown){return this.trips.assign(token(req),id,rid,data).then(reply);}
  @Post(':rid/publish') publish(@Req() req:Request,@Param('id') id:string,@Param('rid') rid:string,@Body() data:unknown){return this.trips.publish(token(req),id,rid,data).then(reply);}
@@ -333,6 +334,7 @@ class BoardingController {
  @Post('companies/:cid/trips/:tid/board') board(@Req() req:Request,@Param('cid') cid:string,@Param('tid') tid:string,@Body() data:unknown){return this.boarding.verify(token(req),cid,tid,data,true).then(reply);}
  @Post('companies/:cid/trips/:tid/events') event(@Req() req:Request,@Param('cid') cid:string,@Param('tid') tid:string,@Body() data:unknown){return this.boarding.event(token(req),cid,tid,data).then(reply);}
  @Post('companies/:cid/trips/:tid/stops') stop(@Req() req:Request,@Param('cid') cid:string,@Param('tid') tid:string,@Body() data:unknown){return this.boarding.stop(token(req),cid,tid,data).then(reply);}
+ @Post('companies/:cid/trips/:tid/location') location(@Req() req:Request,@Param('cid') cid:string,@Param('tid') tid:string,@Body() data:unknown){return this.boarding.location(token(req),cid,tid,data).then(reply);}
  @Post('companies/:cid/trips/:tid/incidents') incident(@Req() req:Request,@Param('cid') cid:string,@Param('tid') tid:string,@Body() data:unknown){return this.boarding.incident(token(req),cid,tid,data).then(reply);}
 }
 // D122: passengers follow their trip with the booking reference.

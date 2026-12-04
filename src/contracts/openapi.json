@@ -15491,6 +15491,119 @@
           }
         }
       }
+    },
+    "/api/v1/driver/companies/{cid}/trips/{tid}/location": {
+      "post": {
+        "summary": "Share the latest location as the assigned driver on an active trip",
+        "responses": {
+          "201": {
+            "description": "Location accepted"
+          },
+          "403": {
+            "description": "Active driver or designated owner required"
+          }
+        },
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "tid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "latitude",
+                  "longitude"
+                ],
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{id}/trips/location-owner": {
+      "put": {
+        "summary": "Designate the active company member who may see bus locations",
+        "responses": {
+          "200": {
+            "description": "Location owner updated"
+          },
+          "403": {
+            "description": "Super Administrator with current password required"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "memberId",
+                  "currentPassword"
+                ],
+                "properties": {
+                  "memberId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "description": "Active company member, or null to disable location sharing"
+                  },
+                  "currentPassword": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

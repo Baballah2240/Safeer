@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:safeer_core/safeer_core.dart';
 
+import 'journey_outbox.dart';
+
 /// Scan handling for one assigned trip.
 ///
 /// * The server decides every result; this class only reports it.
@@ -13,11 +15,12 @@ import 'package:safeer_core/safeer_core.dart';
 /// * When the server cannot be reached the scan becomes "pending verification": saved on the
 ///   phone, not counted, and sent again when the connection returns.
 class BoardingController extends ChangeNotifier {
-  BoardingController({required this.repository, required this.trip, required this.pending, this.onSessionLost, this.cooldown = const Duration(seconds: 3), DateTime Function()? clock})
+  BoardingController({required this.repository, required this.trip, required this.pending, this.outbox, this.onSessionLost, this.cooldown = const Duration(seconds: 3), DateTime Function()? clock})
       : _clock = clock ?? DateTime.now;
 
   final DriverRepository repository;
   final PendingScans pending;
+  final JourneyOutbox? outbox;
   final VoidCallback? onSessionLost;
   final Duration cooldown;
   final DateTime Function() _clock;
@@ -67,7 +70,7 @@ class BoardingController extends ChangeNotifier {
 
   /// D122: record a journey step, then reload the trip. Returns the error, if any.
   Object? journeyError;
-  bool journeyBusy = false;
+  bool journeyBusy = false, journeyBlocked = false;
   Future<bool> journey(Future<void> Function() step) async {
     if (journeyBusy) return false;
     journeyBusy = true;
@@ -87,8 +90,94 @@ class BoardingController extends ChangeNotifier {
     }
   }
 
-  Future<bool> recordEvent(String event) => journey(() => repository.journeyEvent(trip, event));
-  Future<bool> reachStop(int index) => journey(() => repository.reachStop(trip, index));
+  int get waitingJourneyCount => outbox?.actions.length ?? 0;
+
+  JourneyProgress? get progress {
+    final current = manifest?.progress;
+    if (current == null || waitingJourneyCount == 0) return current;
+    final stops = [...current.stops];
+    var started = current.departedAt;
+    var arrived = current.arrivedAt;
+    var closed = current.closedAt;
+    for (final action in outbox!.actions) {
+      final index = switch (action.kind) {
+        'departed' => 0,
+        'arrived' => current.lastIndex,
+        _ => action.stop,
+      };
+      if (index != null) {
+        final position = stops.indexWhere((stop) => stop.index == index);
+        if (position >= 0) {
+          final stop = stops[position];
+          stops[position] = JourneyStop(index: stop.index, place: stop.place,
+            plannedAt: stop.plannedAt, reachedAt: stop.reachedAt ?? action.at);
+        }
+      }
+      if (action.kind == 'departed') started ??= action.at;
+      if (action.kind == 'arrived') arrived ??= action.at;
+      if (action.kind == 'closed') closed ??= action.at;
+    }
+    return JourneyProgress(stops: stops, departedAt: started, arrivedAt: arrived, closedAt: closed);
+  }
+
+  Future<bool> _record(JourneyAction action) async {
+    final queue = outbox;
+    if (queue == null) return journey(() => action.send(repository, trip));
+    if (journeyBusy || journeyBlocked) return false;
+    journeyBusy = true;
+    try {
+      await queue.load();
+      await queue.replace([...queue.actions, action]);
+    } catch (error) {
+      journeyError = error;
+      return false;
+    } finally {
+      journeyBusy = false;
+      _notify();
+    }
+    await syncJourney();
+    return !journeyBlocked;
+  }
+
+  Future<void> syncJourney({bool retry = false}) async {
+    final queue = outbox;
+    if (queue == null || journeyBusy || _disposed || (journeyBlocked && !retry)) return;
+    journeyBusy = true;
+    journeyBlocked = false;
+    var sent = false;
+    try {
+      await queue.load();
+      if (queue.actions.isNotEmpty && waiting.isNotEmpty) {
+        await syncPending();
+        if (waiting.isNotEmpty) return;
+      }
+      while (queue.actions.isNotEmpty && !_disposed) {
+        final action = queue.actions.first;
+        await action.send(repository, trip);
+        await queue.replace(queue.actions.skip(1).toList());
+        sent = true;
+      }
+      journeyError = null;
+    } on NetworkException {
+      journeyError = null;
+    } on ApiException catch (error) {
+      journeyError = error;
+      journeyBlocked = error.status < 500 && error.status != 401 && error.status != 429;
+      if (error.status == 401) onSessionLost?.call();
+    } catch (error) {
+      journeyError = error;
+      journeyBlocked = true;
+    } finally {
+      if (sent && !_disposed) await load();
+      journeyBusy = false;
+      _notify();
+    }
+  }
+
+  Future<bool> recordEvent(String event) => _record(JourneyAction(event, _clock()));
+  Future<bool> reachStop(int index) => _record(JourneyAction('stop', _clock(), stop: index));
+  Future<bool> reportIncident(String kind, String note) => _record(JourneyAction(kind, _clock(), note: note));
+
 
   /// A code read by the camera. Returns null when the read is suppressed.
   Future<ScanResult?> scan(String raw) async {
@@ -136,7 +225,9 @@ class BoardingController extends ChangeNotifier {
       if (board) _applyBoarding(r);
       return _show(r);
     } on NetworkException {
-      // Unknown outcome: keep it, never count it (D74).
+      // A verification never becomes an offline instruction to board.
+      if (!board) return _show(ScanResult(ScanStatus.failed, credential: credential));
+      // Unknown boarding outcome: keep it and wait for the server before counting it.
       await pending.add(PendingScan(tripId: trip.id, companyId: trip.companyId, credential: credential, scannedAt: _clock()));
       return _show(ScanResult(ScanStatus.pending, credential: credential, ticket: credential.ticketNumber));
     } on ApiException catch (e) {

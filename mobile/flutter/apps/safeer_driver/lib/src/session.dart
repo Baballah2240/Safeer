@@ -2,14 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:safeer_core/safeer_core.dart';
 
 import 'boarding_controller.dart';
+import 'journey_outbox.dart';
+import 'trip_location.dart';
 
 /// Signed-in driver, assigned trips and one boarding controller per trip. Pending scans are
 /// retried every [syncEvery], when the app returns to the foreground and on refresh.
 class DriverSession extends ChangeNotifier with WidgetsBindingObserver {
-  DriverSession({required this.repository, required this.pending, this.syncEvery = const Duration(seconds: 15), DateTime Function()? clock, this.lock, KeyValueStore? vault})
+  DriverSession({required this.repository, required this.pending, this.syncEvery = const Duration(seconds: 5), DateTime Function()? clock, this.lock, KeyValueStore? vault, this.journeyStore, this.location})
       : _clock = clock ?? DateTime.now,
         _vault = vault ?? MemoryStore() {
     final l = lock;
@@ -115,6 +118,10 @@ class DriverSession extends ChangeNotifier with WidgetsBindingObserver {
 
   final DriverRepository repository;
   final PendingScans pending;
+  final KeyValueStore? journeyStore;
+  final TripLocation? location;
+  StreamSubscription<List<ConnectivityResult>>? _network;
+  bool _syncing = false;
   final Duration syncEvery;
   final DateTime Function() _clock;
 
@@ -124,6 +131,7 @@ class DriverSession extends ChangeNotifier with WidgetsBindingObserver {
   Object? tripsError;
   String? selectedTripId;
   final Map<String, BoardingController> _controllers = {};
+  final Map<String, JourneyOutbox> _journeyQueues = {};
   Timer? _timer;
   bool _observing = false;
 
@@ -147,6 +155,12 @@ class DriverSession extends ChangeNotifier with WidgetsBindingObserver {
       WidgetsBinding.instance.addObserver(this);
       _observing = true;
     }
+    _network ??= repository.isDemo ? null : Connectivity().onConnectivityChanged.listen((states) {
+      if (states.any((state) => state != ConnectivityResult.none)) {
+        unawaited(syncAll());
+        unawaited(location?.sendLatest());
+      }
+    }, onError: (Object _) {});
     _timer?.cancel();
     if (syncEvery > Duration.zero) _timer = Timer.periodic(syncEvery, (_) => syncAll());
     notifyListeners();
@@ -191,9 +205,18 @@ class DriverSession extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  JourneyOutbox? _outboxFor(DriverTrip trip) {
+    final store = journeyStore;
+    final email = account?.email;
+    if (store == null || email == null) return null;
+    return _journeyQueues.putIfAbsent(trip.id, () => JourneyOutbox(store, email, trip));
+  }
+
   BoardingController controllerFor(DriverTrip trip) =>
       _controllers.putIfAbsent(trip.id, () {
-        final c = BoardingController(repository: repository, trip: trip, pending: pending, onSessionLost: _expire, clock: _clock);
+        final c = BoardingController(repository: repository, trip: trip, pending: pending,
+          outbox: _outboxFor(trip),
+          onSessionLost: _expire, clock: _clock);
         // Screens ask for controllers while building; load after this frame starts.
         Future.microtask(c.load);
         return c;
@@ -202,11 +225,31 @@ class DriverSession extends ChangeNotifier with WidgetsBindingObserver {
   int get pendingTotal => pending.items.length;
 
   Future<void> syncAll() async {
-    if (account == null) return;
-    for (final t in trips) {
-      if (pending.forTrip(t.id).isNotEmpty) await controllerFor(t).syncPending();
+    final current = account;
+    if (current == null || _syncing) return;
+    _syncing = true;
+    final pendingBefore = pendingTotal;
+    try {
+      for (final t in trips) {
+        if (account != current) break;
+        final hasScans = pending.forTrip(t.id).isNotEmpty;
+        final queue = _outboxFor(t);
+        try {
+          await queue?.load();
+        } catch (_) {
+          // The trip screen exposes storage errors when the driver tries to save or retry.
+          continue;
+        }
+        if (account != current) break;
+        if (!hasScans && (queue?.actions.isEmpty ?? true)) continue;
+        final controller = controllerFor(t);
+        if (hasScans) await controller.syncPending();
+        await controller.syncJourney();
+      }
+    } finally {
+      _syncing = false;
+      if (account == current && _controllers.isNotEmpty && pendingTotal != pendingBefore) notifyListeners();
     }
-    notifyListeners();
   }
 
   void _expire() {
@@ -238,12 +281,16 @@ class DriverSession extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _stop() {
+    unawaited(_network?.cancel());
+    _network = null;
+    unawaited(location?.stop());
     _timer?.cancel();
     _timer = null;
     for (final c in _controllers.values) {
       c.dispose();
     }
     _controllers.clear();
+    _journeyQueues.clear();
     trips = [];
     selectedTripId = null;
   }

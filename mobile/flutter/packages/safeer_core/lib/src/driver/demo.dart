@@ -201,6 +201,11 @@ class DemoDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<void> reportIncident(DriverTrip trip, String kind, String note, String key) async {
+    await manifest(trip);
+  }
+
+  @override
   Future<ScanResult> verify(DriverTrip trip, Credential credential) => _check(trip, credential, board: false);
 
   @override

@@ -27,21 +27,71 @@ class JourneyScreen extends StatelessWidget {
     if (ok == true) await action();
   }
 
+  Future<void> _shareLocation(BuildContext context) async {
+    final s = SafeerStrings.of(context);
+    final location = DriverScope.of(context).session.location;
+    if (location == null) return;
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: Text(s.isArabic ? 'مشاركة موقع الحافلة' : 'Share bus location'),
+      content: Text(s.isArabic
+        ? 'يرى مالك الشركة المحدد موقع الحافلة أثناء الرحلة، حتى في الخلفية. يظهر إشعار ويمكنك إيقاف المشاركة.'
+        : 'The designated company owner can see the bus during this trip, including in the background. Android shows a notification and you can stop sharing.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(s.confirm)),
+      ],
+    ));
+    if (!context.mounted || ok != true) return;
+    if (!await location.start(trip, arabic: s.isArabic) && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.isArabic
+        ? 'تحقق من أذونات الموقع والإشعارات.'
+        : 'Could not share location. Check location and notification permissions.')));
+    }
+  }
+
+  Future<void> _report(BuildContext context, String kind, String label) async {
+    final s = SafeerStrings.of(context);
+    final note = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        var text = '';
+        return AlertDialog(
+          title: Text(label),
+          content: TextField(
+            maxLength: 450,
+            maxLines: 3,
+            onChanged: (value) => text = value.trim(),
+            decoration: InputDecoration(labelText: s.isArabic ? 'ماذا حدث؟' : 'What happened?'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(s.cancel)),
+            FilledButton(onPressed: () {
+              if (text.isNotEmpty) Navigator.pop(context, text);
+            }, child: Text(s.confirm)),
+          ],
+        );
+      },
+    );
+    if (note != null) await controller.reportIncident(kind, '$label: $note');
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = SafeerStrings.of(context);
     final c = controller;
+    final location = DriverScope.of(context).session.location;
     return Scaffold(
       appBar: AppBar(title: Text(s.journeyTitle)),
       body: ListenableBuilder(
-        listenable: c,
+        listenable: Listenable.merge([c, location]),
         builder: (context, _) {
           final m = c.manifest;
-          final p = m?.progress;
+          final p = c.progress;
+          final next = p?.stops.where((stop) => !stop.reached).firstOrNull;
           final f = SafeerFormat.of(context);
           final t = Theme.of(context).textTheme;
           String at(DateTime? v) => v == null ? '' : f.time(SafeerFormat.inZone(v, trip.timezone));
-          final busy = c.journeyBusy;
+          final busy = c.journeyBusy || c.journeyBlocked;
           final live = trip.status == 'published';
           return RefreshIndicator(
             onRefresh: c.load,
@@ -54,6 +104,29 @@ class JourneyScreen extends StatelessWidget {
                   icon: p.closed ? Icons.task_alt : p.arrived ? Icons.flag_outlined : p.started ? Icons.directions_bus : Icons.schedule,
                   label: p.closed ? s.tripClosed : p.arrived ? s.journeyAtDestination : p.started ? s.journeyOnTheWay : s.journeyNotStarted,
                   tone: p.closed ? StatusTone.success : p.started ? StatusTone.info : StatusTone.neutral,
+                ),
+              if (location != null && live && p?.started == true && p?.arrived == false)
+                OutlinedButton.icon(
+                  icon: Icon(location.sharing(trip.id) ? Icons.location_on : Icons.location_off_outlined),
+                  onPressed: location.sharing(trip.id) ? location.stop : () => _shareLocation(context),
+                  label: Text(location.sharing(trip.id)
+                    ? (s.isArabic ? 'الموقع قيد المشاركة، إيقاف' : 'Location sharing is on · Stop')
+                    : (s.isArabic ? 'مشاركة موقع الحافلة' : 'Share bus location')),
+                ),
+              if (c.waitingJourneyCount > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: StatusBadge(
+                    icon: Icons.cloud_upload_outlined,
+                    label: s.isArabic ? 'تحديثات محفوظة بانتظار المزامنة' : 'Updates saved on this device, awaiting sync',
+                    tone: StatusTone.warning,
+                  ),
+                ),
+              if (c.journeyBlocked)
+                OutlinedButton.icon(
+                  onPressed: () => c.syncJourney(retry: true),
+                  icon: const Icon(Icons.sync),
+                  label: Text(s.isArabic ? 'إعادة المزامنة' : 'Retry sync'),
                 ),
               if (c.journeyError != null)
                 Padding(
@@ -70,6 +143,7 @@ class JourneyScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: SolidCard(
+                      glass: true,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         Row(children: [
                           Icon(stop.reached ? Icons.check_circle : Icons.radio_button_unchecked, color: stop.reached ? Colors.green.shade700 : null),
@@ -93,9 +167,15 @@ class JourneyScreen extends StatelessWidget {
                             label: s.startTrip,
                             icon: Icons.play_arrow,
                             busy: busy,
-                            onPressed: busy ? null : () => _step(context, s.startTripConfirm(c.expectedCount - c.boardedCount), () => c.recordEvent('departed')),
+                            onPressed: busy ? null : () => _step(context, s.startTripConfirm(c.expectedCount - c.boardedCount), () async {
+                              final started = await c.recordEvent('departed');
+                              if (started && c.manifest?.progress?.started == true && location != null && context.mounted) {
+                                await _shareLocation(context);
+                              }
+                              return started;
+                            }),
                           ),
-                        ] else if (live && p.canReach(stop)) ...[
+                        ] else if (live && stop == next && p.canReach(stop)) ...[
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
                             onPressed: busy ? null : () => _step(context, s.stopConfirm, () => c.reachStop(stop.index)),
@@ -103,13 +183,17 @@ class JourneyScreen extends StatelessWidget {
                             label: Text(s.arrivedAtStop),
                             style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
                           ),
-                        ] else if (live && p.started && !p.arrived && stop.index == p.lastIndex) ...[
+                        ] else if (live && p.started && !p.arrived && stop == next && stop.index == p.lastIndex) ...[
                           const SizedBox(height: 10),
                           PrimaryButton(
                             label: s.destinationReached,
                             icon: Icons.flag_outlined,
                             busy: busy,
-                            onPressed: busy ? null : () => _step(context, s.destinationConfirm, () => c.recordEvent('arrived')),
+                            onPressed: busy ? null : () => _step(context, s.destinationConfirm, () async {
+                              final arrived = await c.recordEvent('arrived');
+                              if (arrived && location?.sharing(trip.id) == true) await location?.stop();
+                              return arrived;
+                            }),
                           ),
                         ],
                       ]),
@@ -124,6 +208,29 @@ class JourneyScreen extends StatelessWidget {
                     onPressed: busy ? null : () => _step(context, s.closeConfirm, () => c.recordEvent('closed')),
                   ),
                 ],
+                if (live && p.started && !p.arrived)
+                  SolidCard(
+                    glass: true,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text(s.isArabic ? 'توقف أثناء الرحلة' : 'Unplanned stop', style: t.titleSmall),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : () => _report(context, 'breakdown', s.isArabic ? 'عطل ميكانيكي' : 'Mechanical stop'),
+                        icon: const Icon(Icons.build_outlined),
+                        label: Text(s.isArabic ? 'عطل ميكانيكي' : 'Mechanical stop'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : () => _report(context, 'safety', s.isArabic ? 'حادث' : 'Accident'),
+                        icon: const Icon(Icons.warning_amber_outlined),
+                        label: Text(s.isArabic ? 'حادث' : 'Accident'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : () => _report(context, 'other', s.isArabic ? 'توقف آخر' : 'Custom stop'),
+                        icon: const Icon(Icons.add_location_alt_outlined),
+                        label: Text(s.isArabic ? 'توقف آخر' : 'Custom stop'),
+                      ),
+                    ]),
+                  ),
                 if (p.closed) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${s.tripClosed} · ${at(p.closedAt)}', style: t.titleSmall)),
               ],
             ]),

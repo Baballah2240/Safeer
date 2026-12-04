@@ -26,6 +26,8 @@ abstract class DriverRepository {
 
   /// D122: an intermediate stop reached (stop index along the route).
   Future<void> reachStop(DriverTrip trip, int stopIndex);
+
+  Future<void> reportIncident(DriverTrip trip, String kind, String note, String key);
 }
 
 class LiveDriverRepository implements DriverRepository {
@@ -64,6 +66,9 @@ class LiveDriverRepository implements DriverRepository {
     return items.whereType<Map>().map((m) => DriverTrip.fromJson(m.cast())).toList()..sort((a, b) => a.departureAt.compareTo(b.departureAt));
   }
 
+  Future<void> shareLocation(DriverTrip trip, double latitude, double longitude) async =>
+      api.post('${_path(trip)}/location', {'latitude': latitude, 'longitude': longitude});
+
   String _path(DriverTrip t) => 'driver/companies/${Uri.encodeComponent(t.companyId)}/trips/${Uri.encodeComponent(t.id)}';
 
   @override
@@ -82,4 +87,8 @@ class LiveDriverRepository implements DriverRepository {
 
   @override
   Future<void> reachStop(DriverTrip trip, int stopIndex) async => api.post('${_path(trip)}/stops', {'stopIndex': stopIndex});
+
+  @override
+  Future<void> reportIncident(DriverTrip trip, String kind, String note, String key) async =>
+      api.post('${_path(trip)}/incidents', {'kind': kind, 'note': note, 'key': key});
 }

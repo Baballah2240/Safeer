@@ -124,6 +124,7 @@ class DepartureCard extends StatelessWidget {
     final fare = f.money(d.fareMinor, d.currency);
     final seats = full ? s.soldOut : s.seatsLeft(d.seatsLeft);
     return SolidCard(
+      glass: true,
       onTap: onTap,
       semanticLabel: s.departureSummary(d.time, d.company.pick(ar), d.pickup.pick(ar), seats, fare),
       child: Opacity(

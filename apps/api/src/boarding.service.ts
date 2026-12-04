@@ -43,6 +43,16 @@ export class BoardingService {
   if(!/^SF-[2-9A-HJ-NP-Z]{8}$/.test(value))fail('NOT_FOUND',404);
   const row=(await this.db.pool.query('SELECT safeer.public_trip_progress($1) AS row',[value])).rows[0]?.row;if(!row)fail('NOT_FOUND',404);return row;
  }
+ location(token:string,cid:string,tid:string,input:unknown){
+  uuid(cid);uuid(tid);
+  const data=body(input,['latitude','longitude']),{latitude,longitude}=data;
+  if(typeof latitude!=='number'||!Number.isFinite(latitude)||Math.abs(latitude)>90
+    ||typeof longitude!=='number'||!Number.isFinite(longitude)||Math.abs(longitude)>180)fail('INVALID_INPUT');
+  return this.run(token,async c=>{
+   await c.query('SELECT safeer.driver_share_location($1,$2,$3,$4)',[cid,tid,latitude,longitude]);
+   return {saved:true};
+  });
+ }
  incident(token:string,cid:string,tid:string,input:unknown){
   uuid(cid);uuid(tid);const data=body(input,['kind','note','key']),kind=text(data.kind,1,10),note=text(data.note,1,500),key=uuid(data.key);
   if(!['delay','breakdown','safety','other'].includes(kind))fail('INVALID_INPUT');

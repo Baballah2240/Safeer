@@ -41,6 +41,32 @@ test('a replacement bus reissues the saved pass and rejects the old QR',()=>fixt
  assert.equal(ok(await s.driver.c.request(s.base+'/board','POST',{token:decode(newPass.qr)})).seat,newPass.seat);
 }));
 
+test('location is writable by the assigned active driver and visible only to the designated owner',()=>fixture(async(f,s)=>{
+ const owner=await staff(f,{...s,base:s.companyBase},['company.trips.read']);
+ const reader=await staff(f,{...s,base:s.companyBase},['company.trips.read']);
+ const login=ok(await owner.c.request('auth/me'),200).login;
+ const member=(await f.migration.query('SELECT m.id FROM safeer.company_users m JOIN safeer.users u ON u.id=m.user_id WHERE m.company_id=$1 AND u.normalized_login=$2',[s.cid,login])).rows[0].id;
+ const ownerPath=s.path+'/location-owner',details=s.path+'/'+s.id;
+ const point={latitude:15.5,longitude:32.5};
+ assert.equal((await reader.c.request(ownerPath,'PUT',{memberId:member,currentPassword:reader.pass})).status,403);
+ ok(await f.admin.request(ownerPath,'PUT',{memberId:member,currentPassword:f.password}),200);
+ assert.equal((await s.driver.c.request(s.base+'/location','POST',point)).status,403);
+ await s.time('-1 minute');
+ ok(await s.driver.c.request(s.base+'/events','POST',{event:'departed'}));
+ assert.equal((await reader.c.request(s.base+'/location','POST',point)).status,403);
+ assert.equal((await s.driver.c.request(s.base+'/location','POST',{...point,latitude:91})).status,400);
+ ok(await s.driver.c.request(s.base+'/location','POST',point));
+ const visible=ok(await owner.c.request(details),200).location;
+ assert.equal(visible.latitude,point.latitude);
+ assert.equal(visible.longitude,point.longitude);
+ assert.ok(visible.observedAt);
+ assert.equal(ok(await reader.c.request(details),200).location,null);
+ assert.equal(ok(await f.admin.request(details),200).location,null);
+ ok(await s.driver.c.request(s.base+'/events','POST',{event:'arrived'}));
+ assert.deepEqual(ok(await owner.c.request(details),200).location,{});
+ assert.equal((await s.driver.c.request(s.base+'/location','POST',point)).status,403);
+}));
+
 test('ticket QR is opaque, independently readable and identical on copy prints',()=>fixture(async(f,s)=>{
  assert.equal(decode(s.code.qr),s.code.token);assert.match(s.code.token,/^TQ[0-9a-f]{64}$/);
  const second=ok(await f.admin.request(`${s.base.replace('driver/','').split('/trips/')[0]}/bookings/${s.p.bid}/print`,'POST',{document:'tickets'}));

@@ -1,5 +1,13 @@
 // Arabic text: staff (moved from src/staff-i18n.js). Keys are the English text or a code; values are what is shown.
 export default {
+"Set trip location owner":"تعيين مالك الشركة لموقع الرحلات",
+"Only this company owner can see live bus locations.":"يمكن لمالك الشركة المحدد وحده رؤية مواقع الحافلات المباشرة.",
+"Company owner":"مالك الشركة",
+"Disable trip location sharing":"إيقاف مشاركة مواقع الرحلات",
+"Bus location":"موقع الحافلة",
+"Open map":"فتح الخريطة",
+"No recent bus location.":"لا يوجد موقع حديث للحافلة.",
+"Refresh location":"تحديث الموقع",
 "Will passengers change buses?":"هل سيغيّر الركاب الحافلة؟",
 "Bus change":"تبديل الحافلة",
 "Schedule the onward bus first and choose a single departure date.":"جدوِل الحافلة التالية أولاً واختر تاريخ مغادرة واحداً.",

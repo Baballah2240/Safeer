@@ -46,8 +46,22 @@ export class TripService {
    n.status,to_char(n.departure_at AT TIME ZONE n.timezone,'YYYY-MM-DD HH24:MI') AS "departureLocal"
    FROM safeer.trip_connections x JOIN safeer.trips n ON (n.company_id,n.id)=(x.company_id,x.next_trip_id)
    WHERE x.company_id=$1 AND x.first_trip_id=$2`,[cid,id])).rows[0]??null;
-  return {trip,stops,assignments,connection};
+  const location=(await c.query('SELECT safeer.owner_trip_location($1,$2) AS row',[cid,id])).rows[0].row;
+  return {trip,stops,assignments,connection,location};
  });}
+ async setLocationOwner(token:string,cid:string,input:unknown){
+  uuid(cid);
+  const data=body(input,['memberId','currentPassword']);
+  const member=data.memberId===null?null:uuid(data.memberId);
+  await this.identity.reauthenticate(token,data.currentPassword);
+  return this.run(token,async(c,p)=>{
+   if(!p.superAdministrator)fail('FORBIDDEN',403);
+   await this.access(c,cid);
+   await c.query('SELECT safeer.set_trip_location_owner($1,$2)',[cid,member]);
+   await this.audit(c,cid,p,'trip.location_owner_changed',member??cid);
+   return {saved:true};
+  },true);
+ }
  // Repeating dates save together or not at all.
  async create(token:string,cid:string,input:unknown){
   uuid(cid);const data=body(input,['routeId','dates','time','offsets','fareMinor','currency','holdHours','connection','currentPassword']);

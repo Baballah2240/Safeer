@@ -473,3 +473,9 @@ Staff readers open the onward trip from the first trip detail under the existing
 ### D151 Transfer timing and status
 
 Draft timetable edits must preserve the configured minimum transfer time. Canceling the onward leg remains possible and the public preview shows the cancellation and removes the onward timetable. The preview can still be reopened through its original link.
+
+### D152 Driver journey updates and location sharing
+
+The Flutter driver app stores unsent journey actions in encrypted app storage by account and trip. It retries in order on network changes, app resume and a short timer. Pending progress is labelled locally and the server decides what is accepted. Manual ticket verification cannot queue boarding. Passenger and Driver trip cards use a shared glass treatment with a solid high-contrast fallback.
+
+A Super Administrator designates an active company member to view the company's latest active-trip positions in Staff > Trips. Coordinates are excluded from other accounts, including the platform Super Administrator. Only an assigned driver can share a point, with explicit consent and a visible Android foreground notification. Only the latest point is retained, access expires after 15 minutes, and arrival or cancellation clears it.

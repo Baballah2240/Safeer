@@ -156,6 +156,7 @@ class TripCard extends StatelessWidget {
     final when = f.dayTime(b.localDeparture);
     final showable = b.showable;
     return SolidCard(
+      glass: true,
       highlight: primary,
       padding: const EdgeInsets.all(18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
