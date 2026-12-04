@@ -4,6 +4,8 @@
 //  2. Every fixed text a page passes to t('...') has an Arabic translation.
 // Run: npm run check:translations   (prints what is missing; exit code 1 when anything is).
 import {readdirSync,readFileSync,existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {languageCodes} from '../src/locales/index.js';
 
 const problems=[];
@@ -26,8 +28,9 @@ const arabic={};for(const file of arFiles){const v=await load('ar',file);Object.
 const codes={...await load('en','staff-errors.js'),...await load('en','staff-labels.js'),...await load('en','driver-errors.js')};
 const quote=String.fromCharCode(39),call=new RegExp('\\bt\\(\\s*'+quote+'((?:[^'+quote+'\\\\]|\\\\.){2,}?)'+quote+'\\s*[,)]','g');
 const missing=new Map();
-for(const f of readdirSync(new URL('../src/',import.meta.url)).filter(f=>f.endsWith('.js'))){
- const text=readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
+const src=fileURLToPath(new URL('../src/',import.meta.url));
+for(const f of readdirSync(src,{recursive:true}).filter(f=>f.endsWith('.js'))){
+ const text=readFileSync(join(src,f),'utf8');
  for(const m of text.matchAll(call)){const key=m[1].split('\\'+quote).join(quote);
   if(!/[A-Za-z]/.test(key)||key in arabic||(codes[key]&&codes[key] in arabic))continue;
   if(!missing.has(key))missing.set(key,new Set());missing.get(key).add(f);}

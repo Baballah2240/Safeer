@@ -26,7 +26,14 @@ try{await identityFixture(async f=>{
  await fill('[name=login]','owner@safeer.local');await fill('[name=password]',f.password);await evaluate('document.querySelector("#staff-login").requestSubmit()');await until('Boolean(document.querySelector("[data-tab=companies]"))');
  await click('[data-tab=companies]');await until(`Boolean(document.querySelector('[data-company-open="${cid}"]'))`);await click(`[data-company-open="${cid}"]`);await until('Boolean(document.querySelector("[data-company-section=trips]"))');await click('[data-company-section=trips]');await until('Boolean(document.querySelector("[data-trip-create]"))');
  // Schedule: choosing a route fills the stop times; a date range makes one trip per chosen weekday.
- await click('[data-trip-create]');await until('Boolean(document.querySelector("[data-trip-route]"))');await fill('[data-trip-route]',route);await until('document.querySelectorAll("[name=offset]").length===2');await fill('#staff-dialog [name=date]',date);await fill('#staff-dialog [name=time]','08:30');await fill('#staff-dialog [name=fare]','1500.50');await password();await submit();await saved();
+ await click('[data-trip-create]');await until('Boolean(document.querySelector("[data-trip-route]"))');
+ assert.equal(await evaluate('document.querySelector("[data-connection-setup]").disabled'),true);
+ await click('[name=hasConnection]');
+ assert.equal(await evaluate('document.querySelector("[data-connection-setup]").hidden'),false);
+ assert.equal(await evaluate('new FormData(document.querySelector("#staff-dialog form")).has("nextTripId")'),true);
+ await click('[name=hasConnection]');
+ assert.equal(await evaluate('new FormData(document.querySelector("#staff-dialog form")).has("nextTripId")'),false);
+ await fill('[data-trip-route]',route);await until('document.querySelectorAll("[name=offset]").length===2');await fill('#staff-dialog [name=date]',date);await fill('#staff-dialog [name=time]','08:30');await fill('#staff-dialog [name=fare]','1500.50');await password();await submit();await saved();
  let trips=need(await f.admin.request(base+'/trips')).items;assert.equal(trips.length,1);assert.equal(trips[0].fareMinor,150050);assert.equal(trips[0].time,'08:30');const tid=trips[0].id;
  // D72: a later "Show trips from" day leaves earlier trips out; clearing the day brings them back.
  await until(`Boolean(document.querySelector('[data-trip-view="${tid}"]'))`);await fill('#trip-from',new Date(Date.parse(date+'T12:00:00Z')+2*86400000).toISOString().slice(0,10));

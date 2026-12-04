@@ -1,5 +1,6 @@
 import {moneyFormat,minorFromText,textFromMinor,amountStep} from './money.mjs';
 import {intlLocale} from './locales/index.js';
+import {bindConnectionFields,connectionFields,connectionFromForm} from './trips/connection-form.js';
 // Trip scheduling shares the existing staff dialog/session UI. Seats can be held from Section 08; nothing is sold here.
 const statusLabel={draft:'Draft',published:'Published',canceled:'Canceled'};
 const money=(trip,language)=>trip.fareMinor?moneyFormat(trip.fareMinor,trip.currency,intlLocale(language)):'—';
@@ -27,9 +28,41 @@ export function bindTrips(root,data,ctx){
  const datesBetween=(from,to,days)=>{const out=[];for(let at=Date.parse(from+'T12:00:00Z'),end=Date.parse((to||from)+'T12:00:00Z');at<=end&&out.length<32;at+=86400000)if(!to||days.includes(new Date(at).getUTCDay()))out.push(new Date(at).toISOString().slice(0,10));return out;};
  root.querySelector('[data-trip-create]')?.addEventListener('click',()=>{
   const today=new Date().toISOString().slice(0,10);
-  openForm('Schedule trips',`<label>${t('Route')}<select name="routeId" required data-trip-route><option value="">${t('Choose route')}</option>${routes.map(r=>`<option value="${e(r.id)}">${e(name(r,language))} · ${e(r.code)}</option>`).join('')}</select></label>`+input('date','First date','date',`min="${today}" value="${today}"`)+input('time','Departure time','time','value="07:00"')+`<label>${t('Repeat until (optional)')}<input name="until" type="date" min="${today}"></label><fieldset class="staff-checks"><legend>${t('Repeat on')}</legend>${[0,1,2,3,4,5,6].map(d=>`<label><input type="checkbox" name="day" value="${d}" checked>${e(new Intl.DateTimeFormat(intlLocale(language),{weekday:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2026,10,1+d))))}</label>`).join('')}</fieldset><p class="staff-muted">${t('Up to 31 trips at once. All of them save, or none do.')}</p>`+fareField('0')+holdField(2)+`<label><input type="checkbox" name="hasConnection">${t('Will passengers change buses?')}</label><fieldset data-connection-setup hidden disabled><legend>${t('Bus change')}</legend><p>${t('Schedule the onward bus first and choose a single departure date.')}</p><label>${t('Onward trip')}<select name="nextTripId" required><option value=""></option>${list.items.filter(trip=>['draft','published'].includes(trip.status)&&trip.date>=today).map(trip=>`<option value="${e(trip.id)}">${e(name(trip,language,'routeName'))} ${e(trip.date)} ${e(trip.time)}</option>`).join('')}</select></label>${input('meetingPoint','Meeting point','text','maxlength="180"')}${input('minimumMinutes','Minimum transfer minutes','number','min="15" max="720" value="60"')}<label>${t('Border crossing')}<input name="borderCrossing" maxlength="100" required></label></fieldset><fieldset class="trip-offsets" data-trip-offsets><legend>${t('Hours after departure at each stop')}</legend><p class="staff-muted">${t('Choose a route to enter stop times.')}</p></fieldset>`+currentPassword(),f=>{const dates=datesBetween(f.get('date'),f.get('until'),f.getAll('day').map(Number));if(!dates.length||dates.length>31)throw Error('INVALID_TRIP_DATES');return api(path,'POST',{routeId:f.get('routeId'),dates,time:f.get('time'),offsets:offsetsFrom(f),fareMinor:toMinor(f.get('fare')),holdHours:Number(f.get('holdHours')),...(f.has('hasConnection')?{connection:{nextTripId:f.get('nextTripId'),meetingPoint:f.get('meetingPoint'),minimumMinutes:Number(f.get('minimumMinutes')),borderCrossing:f.get('borderCrossing')}}:{}),currentPassword:f.get('currentPassword')});});
-  const connectionToggle=dialog.querySelector('[name="hasConnection"]');
-  connectionToggle.onchange=()=>{const fields=dialog.querySelector('[data-connection-setup]');fields.hidden=fields.disabled=!connectionToggle.checked;};
+  const routeOptions=routes.map(route=>
+   `<option value="${e(route.id)}">${e(name(route,language))} · ${e(route.code)}</option>`).join('');
+  const weekdayFormat=new Intl.DateTimeFormat(intlLocale(language),{weekday:'long',timeZone:'UTC'});
+  const weekdayOptions=[0,1,2,3,4,5,6].map(day=>
+   `<label><input type="checkbox" name="day" value="${day}" checked>${e(weekdayFormat.format(new Date(Date.UTC(2026,10,1+day))))}</label>`).join('');
+  const fields=`
+   <label>${t('Route')}<select name="routeId" required data-trip-route><option value="">${t('Choose route')}</option>${routeOptions}</select></label>
+   ${input('date','First date','date',`min="${today}" value="${today}"`)}
+   ${input('time','Departure time','time','value="07:00"')}
+   <label>${t('Repeat until (optional)')}<input name="until" type="date" min="${today}"></label>
+   <fieldset class="staff-checks"><legend>${t('Repeat on')}</legend>${weekdayOptions}</fieldset>
+   <p class="staff-muted">${t('Up to 31 trips at once. All of them save, or none do.')}</p>
+   ${fareField('0')}
+   ${holdField(2)}
+   ${connectionFields(list.items,today,{t,e,input,routeName:trip=>name(trip,language,'routeName')})}
+   <fieldset class="trip-offsets" data-trip-offsets>
+    <legend>${t('Hours after departure at each stop')}</legend>
+    <p class="staff-muted">${t('Choose a route to enter stop times.')}</p>
+   </fieldset>
+   ${currentPassword()}`;
+  openForm('Schedule trips',fields,form=>{
+   const dates=datesBetween(form.get('date'),form.get('until'),form.getAll('day').map(Number));
+   if(!dates.length||dates.length>31)throw Error('INVALID_TRIP_DATES');
+   return api(path,'POST',{
+    routeId:form.get('routeId'),
+    dates,
+    time:form.get('time'),
+    offsets:offsetsFrom(form),
+    fareMinor:toMinor(form.get('fare')),
+    holdHours:Number(form.get('holdHours')),
+    ...connectionFromForm(form),
+    currentPassword:form.get('currentPassword'),
+   });
+  });
+  bindConnectionFields(dialog);
   const route=dialog.querySelector('[data-trip-route]'),box=dialog.querySelector('[data-trip-offsets]');
   route.onchange=async()=>{if(!route.value)return;try{const detail=await api(`companies/${data.company.id}/routes/${route.value}`);box.innerHTML=`<legend>${t('Hours after departure at each stop')}</legend>`+offsetFields(detail.stops,detail.stops.map((_,i)=>i*60));}catch(error){box.textContent=t(error.message);}};
  });

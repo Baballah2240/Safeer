@@ -1,53 +1,19 @@
 # Safeer / Sudan Transport
 
-D78 (2026-11-13): the Android apps are the Flutter apps Safeer Passenger and Safeer Driver 0.19.0 in mobile/flutter; the older WebView apps in mobile/android are retired. See [mobile/README.md](mobile/README.md).
+Safeer includes a passenger website, staff and driver workspaces, and Android apps for passengers and drivers. The website and apps use the same NestJS API and PostgreSQL database.
 
-Both local Android clients now use fullscreen sidebar navigation and Settings; Driver retains its scoped operational actions inside the sidebar. USB version 0.16.0-usb.5/16005. See [D52 handover](docs/archive/MOBILE_FULLSCREEN_2026-11-05.md).
+## Project layout
 
-
-Booking now uses an accessible sidebar with Settings, without the native title/Home/Refresh/Print toolbar. Local USB version 0.16.0-usb.4/16004. See [D51 handover](docs/archive/BOOKING_SIDEBAR_2026-11-05.md).
-
-
-Latest local USB client update: 0.16.0-usb.3/16003, with current shared glass/header/notice design. See [D50 handover](docs/archive/ANDROID_UPDATE_2026-11-05.md).
-
-
-Headers now float 12px below the top (10px on phones), with softer translucent glass and visible rounded edges. See [D49 handover](docs/archive/FLOATING_HEADER_2026-11-05.md).
-
-
-The circular sidebar button now sits above navigation, staying in the upper leading corner while collapsed. See [D48 handover](docs/archive/SIDEBAR_POSITION_2026-11-05.md).
-
-
-The sidebar toggle is now a circular icon-only glass button matching the supplied reference. See [D47 handover](docs/archive/CIRCULAR_SIDEBAR_2026-11-04.md).
-
-
-Marketplace notices now align with the header/search and use a compact accessible glass announcement. See [D46 handover](docs/archive/MARKETPLACE_NOTICE_2026-11-04.md).
-
-
-The shared interface now follows the owner?s frosted-glass reference: translucent lenses, fine highlights and rounded pill controls. See [D45 handover](docs/archive/REFERENCE_GLASS_2026-11-04.md).
-
-
-The staff and fictional-preview headers include a Hide sidebar / Show sidebar button, with a saved device preference. See [D44 handover](docs/archive/SIDEBAR_TOGGLE_2026-11-04.md).
-
-
-## Sticky glass navigation
-
-The black/brown glass headers stay at the top while scrolling on desktop and mobile. The existing USB apps receive the shared update on Refresh. See [header verification](docs/archive/STICKY_HEADERS_2026-11-04.md).
-
-
-## Current appearance
-
-Black and brown: espresso/near-black surfaces, brown glass actions and a cream/brown light theme. The bento layout is retained, and both USB phone apps are updated to 0.16.0-usb.2. See [palette evidence](docs/archive/BLACK_BROWN_2026-11-04.md).
-
-
-Version 0.16.0, Section 15: verified local passenger transport with full database-security checks, safe maintenance health, connected/recovery tests and release tooling. Existing company, station, driver, luggage, finance and platform workflows are preserved.
-
-Start continuation at [CURRENT_STATE](docs/CURRENT_STATE.md) and [platform workflow](docs/workflows/PLATFORM_ADMINISTRATION.md). Preserve runtime/ and the existing account. Section 15 is verified and running locally with the existing account preserved; see CURRENT_STATE and the Section 15 handover for measured evidence. Deployment and later features require a new instruction. A source ZIP never contains existing users/passwords/history.
-
-Run the complete offline verification with npm.cmd run verify:release. See [release operations](docs/RELEASE_READINESS.md) for required local tools, health, backup/recovery and remote-release prerequisites.
-
-The D40 USB follow-up adds installed **Safeer Driver** and **Safeer Booking** Android test apps using this same local service. Keep the computer/cable connected and run npm.cmd run mobile:usb after reconnecting. See [Android setup, builds and installation](mobile/README.md). This does not publish Safeer online or create driver accounts automatically.
-
-The shared interface now uses bento-grid tiles and liquid-glass controls, headers and sidebar. Both themes, Arabic/English and the installed USB apps are verified; refresh the existing app screen to load the new design. See [the visual refresh handover](docs/archive/BENTO_GLASS_2026-11-04.md).
+| Directory | Contents |
+| --- | --- |
+| `src/` | Website page modules, shared styles, and translations. `src/marketplace/` contains the connecting-trip preview and navigation, and `src/trips/` contains the staff connection form. |
+| `apps/api/src/` | NestJS endpoints and services for identity, trip operations, ticketing, payments, and shipments. |
+| `database/` | Ordered PostgreSQL migrations, runtime permissions, and database administration tools. |
+| `mobile/flutter/apps/` | Safeer Passenger and Safeer Driver. See [mobile setup and releases](mobile/README.md). |
+| `mobile/flutter/packages/safeer_core/` | Shared Flutter code and components. |
+| `tests/` | Unit, PostgreSQL integration, and browser tests. |
+| `config/` and `scripts/` | Asset and security manifests, build scripts, and release verification. |
+| `docs/` | [Current state](docs/CURRENT_STATE.md), [workflows](docs/workflows/PLATFORM_ADMINISTRATION.md), and release records. |
 
 ## Run locally on Windows
 
@@ -105,3 +71,54 @@ Version 0.13.0 adds /driver for assigned-trip ticket verification, boarding, dep
 ## Section 13 Finance
 
 Source 0.14.0 adds Companies → Finance: scoped financial reports and read-only cash reconciliation over existing payments/refunds/sessions. See [financial workflow](docs/workflows/FINANCIAL_REPORTS.md) and [verified running status](docs/CURRENT_STATE.md). Existing company roles need an explicit company.finance.read grant; no payment/refund or session-closing rights are added.
+
+## Archived project notes
+
+D78 (2026-11-13): the Android apps are the Flutter apps Safeer Passenger and Safeer Driver 0.19.0 in mobile/flutter; the older WebView apps in mobile/android are retired. See [mobile/README.md](mobile/README.md).
+
+Both local Android clients now use fullscreen sidebar navigation and Settings; Driver retains its scoped operational actions inside the sidebar. USB version 0.16.0-usb.5/16005. See [D52 handover](docs/archive/MOBILE_FULLSCREEN_2026-11-05.md).
+
+
+Booking now uses an accessible sidebar with Settings, without the native title/Home/Refresh/Print toolbar. Local USB version 0.16.0-usb.4/16004. See [D51 handover](docs/archive/BOOKING_SIDEBAR_2026-11-05.md).
+
+
+Latest local USB client update: 0.16.0-usb.3/16003, with current shared glass/header/notice design. See [D50 handover](docs/archive/ANDROID_UPDATE_2026-11-05.md).
+
+
+Headers now float 12px below the top (10px on phones), with softer translucent glass and visible rounded edges. See [D49 handover](docs/archive/FLOATING_HEADER_2026-11-05.md).
+
+
+The circular sidebar button now sits above navigation, staying in the upper leading corner while collapsed. See [D48 handover](docs/archive/SIDEBAR_POSITION_2026-11-05.md).
+
+
+The sidebar toggle is now a circular icon-only glass button matching the supplied reference. See [D47 handover](docs/archive/CIRCULAR_SIDEBAR_2026-11-04.md).
+
+
+Marketplace notices now align with the header/search and use a compact accessible glass announcement. See [D46 handover](docs/archive/MARKETPLACE_NOTICE_2026-11-04.md).
+
+
+The shared interface now follows the owner?s frosted-glass reference: translucent lenses, fine highlights and rounded pill controls. See [D45 handover](docs/archive/REFERENCE_GLASS_2026-11-04.md).
+
+
+The staff and fictional-preview headers include a Hide sidebar / Show sidebar button, with a saved device preference. See [D44 handover](docs/archive/SIDEBAR_TOGGLE_2026-11-04.md).
+
+
+### Sticky glass navigation
+
+The black/brown glass headers stay at the top while scrolling on desktop and mobile. The existing USB apps receive the shared update on Refresh. See [header verification](docs/archive/STICKY_HEADERS_2026-11-04.md).
+
+
+### Current appearance
+
+Black and brown: espresso/near-black surfaces, brown glass actions and a cream/brown light theme. The bento layout is retained, and both USB phone apps are updated to 0.16.0-usb.2. See [palette evidence](docs/archive/BLACK_BROWN_2026-11-04.md).
+
+
+Version 0.16.0, Section 15: verified local passenger transport with full database-security checks, safe maintenance health, connected/recovery tests and release tooling. Existing company, station, driver, luggage, finance and platform workflows are preserved.
+
+Start continuation at [CURRENT_STATE](docs/CURRENT_STATE.md) and [platform workflow](docs/workflows/PLATFORM_ADMINISTRATION.md). Preserve runtime/ and the existing account. Section 15 is verified and running locally with the existing account preserved; see CURRENT_STATE and the Section 15 handover for measured evidence. Deployment and later features require a new instruction. A source ZIP never contains existing users/passwords/history.
+
+Run the complete offline verification with npm.cmd run verify:release. See [release operations](docs/RELEASE_READINESS.md) for required local tools, health, backup/recovery and remote-release prerequisites.
+
+The D40 USB follow-up adds installed **Safeer Driver** and **Safeer Booking** Android test apps using this same local service. Keep the computer/cable connected and run npm.cmd run mobile:usb after reconnecting. See [Android setup, builds and installation](mobile/README.md). This does not publish Safeer online or create driver accounts automatically.
+
+The shared interface now uses bento-grid tiles and liquid-glass controls, headers and sidebar. Both themes, Arabic/English and the installed USB apps are verified; refresh the existing app screen to load the new design. See [the visual refresh handover](docs/archive/BENTO_GLASS_2026-11-04.md).
