@@ -5,6 +5,7 @@ import {resolve,join,dirname,basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {createServer} from 'node:net';
+import {availableParallelism} from 'node:os';
 import {databaseConfig} from '../database/migrate.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url)),qa=join(root,'.qa'),startedAt=new Date().toISOString(),steps=[];
 const version=JSON.parse(readFileSync(join(root,'package.json'),'utf8')).version;
@@ -38,7 +39,11 @@ try{
  }
  const env={SAFEER_TEST_DATABASE_URL:databaseUrl};
  const native=readdirSync(join(root,'tests')).filter(p=>p.endsWith('.integration.mjs')).sort().map(p=>'tests/'+p);
- await run('all native PostgreSQL integration, security, concurrency and recovery checks',process.execPath,['--test',...native],env);
+ // Every suite starts an API and uses its own database. Bound the workers so one
+ // local PostgreSQL cluster does not run every migration and password check at once.
+ const databaseWorkers=Math.max(1,Math.min(5,availableParallelism()));
+ await run('all native PostgreSQL integration, security, concurrency and recovery checks',process.execPath,
+  ['--test',`--test-concurrency=${databaseWorkers}`,...native],env,1200000);
  const browsers=['browser.mjs',...readdirSync(join(root,'tests')).filter(p=>p.endsWith('.browser.mjs')).sort()];
  for(const file of browsers)await run('built browser workflow: '+file,process.execPath,['tests/'+file],{...env,SAFEER_BROWSER_BUILT:'1'},180000);
  complete=true;
