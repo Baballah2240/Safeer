@@ -1,5 +1,8 @@
 // Arabic text: booking (moved from src/marketplace.js). Keys are the English text or a code; values are what is shown.
 export default {
+"Back to search results":"العودة إلى نتائج البحث",
+"Back to company":"العودة إلى صفحة الشركة",
+"Connection details":"تفاصيل الرحلة المتصلة",
 'Your boarding pass was updated. Use the new QR code.':'تم تحديث بطاقة الصعود. استخدم رمز الاستجابة السريعة الجديد.',
 "Confirm border and entry requirements before departure.":"تأكد من متطلبات العبور والدخول قبل المغادرة.",
 "Sudan border travel guidance":"إرشادات السفر عبر الحدود السودانية",

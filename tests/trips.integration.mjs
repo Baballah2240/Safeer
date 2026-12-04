@@ -35,6 +35,10 @@ test('a connecting journey appears under its final destination and blocks partia
  const connection={nextTripId,meetingPoint:'Terminal meeting point',borderCrossing:'Argeen',minimumMinutes:120};
  assert.equal((await f.admin.request(s.path,'POST',s.trip({connection}))).error.code,'INVALID_CONNECTION');
  const first=await one(f,s,{connection:{...connection,minimumMinutes:60}});
+ const draft=await get(f,s,first);
+ assert.equal(draft.connection.nextTripId,nextTripId);
+ assert.equal(draft.connection.minimumMinutes,60);
+ assert.equal((await f.client().request(s.path+'/'+first)).status,401);
  await Promise.all([first,nextTripId].map(async (id,index)=>{
   ok(await assign(f,s,id,1,await s.bus('C'+index),await s.driver('D'+index)));
   ok(await f.admin.request(s.path+'/'+id+'/publish','POST',{version:2,...s.pw}));

@@ -248,7 +248,7 @@
       "privileges": []
     },
     "passenger_payment_choices": {"rls": true, "privileges": []},
-    "trip_connections": {"rls": true,"privileges": []},
+    "trip_connections": {"rls": true,"privileges": ["SELECT"]},
     "payment_proofs": {
       "rls": true,
       "privileges": []

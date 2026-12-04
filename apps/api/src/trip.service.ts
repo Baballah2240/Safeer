@@ -41,7 +41,12 @@ export class TripService {
   await this.access(c,cid);const trip=(await c.query(`SELECT ${tripFields} FROM safeer.trips t WHERE t.company_id=$1 AND t.id=$2`,[cid,id])).rows[0];if(!trip)fail('NOT_FOUND',404);
   const stops=(await c.query('SELECT stop_index AS "stopIndex",offset_minutes AS "offsetMinutes",city_id AS "cityId",station_id AS "stationId",city_name_en AS "cityNameEn",city_name_ar AS "cityNameAr",station_name_en AS "stationNameEn",station_name_ar AS "stationNameAr" FROM safeer.trip_stops WHERE company_id=$1 AND trip_id=$2 ORDER BY stop_index',[cid,id])).rows;
   const assignments=(await c.query(`SELECT ${assignmentFields} FROM safeer.trip_assignments WHERE company_id=$1 AND trip_id=$2 ORDER BY assigned_at DESC,id`,[cid,id])).rows;
-  return {trip,stops,assignments};
+  const connection=(await c.query(`SELECT x.meeting_point AS "meetingPoint",x.border_crossing AS "borderCrossing",
+   x.minimum_minutes AS "minimumMinutes",n.id AS "nextTripId",n.route_name_en AS "routeNameEn",n.route_name_ar AS "routeNameAr",
+   n.status,to_char(n.departure_at AT TIME ZONE n.timezone,'YYYY-MM-DD HH24:MI') AS "departureLocal"
+   FROM safeer.trip_connections x JOIN safeer.trips n ON (n.company_id,n.id)=(x.company_id,x.next_trip_id)
+   WHERE x.company_id=$1 AND x.first_trip_id=$2`,[cid,id])).rows[0]??null;
+  return {trip,stops,assignments,connection};
  });}
  // Repeating dates save together or not at all.
  async create(token:string,cid:string,input:unknown){

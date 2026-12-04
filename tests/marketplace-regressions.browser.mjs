@@ -27,5 +27,42 @@ try{
  await evaluate(`document.querySelector('#'+${JSON.stringify(languageSelector)}).click()`);
  const draft=await evaluate(`({from:document.querySelector('#market-from').value,date:document.querySelector('#market-date').value})`);
  assert.equal(draft.from,'A');assert.equal(draft.date,'2026-11-12');
- console.log('Marketplace regressions passed: latest search wins; language changes preserve city/date drafts.');
+ await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+ const previousFetch=fetch.bind(window);
+ const connectedId='00000000-0000-4000-8000-000000000002';
+ const connection={fromNameEn:'Khartoum',fromNameAr:'Khartoum',toNameEn:'Aswan',toNameAr:'Aswan',transferNameEn:'Transfer',transferNameAr:'Transfer',fromCountry:'SD',toCountry:'EG',departureAt:'2027-01-01T05:00:00Z',handoverAt:'2027-01-01T08:00:00Z',arrivalAt:'2027-01-01T11:00:00Z',originTimezone:'Africa/Khartoum',destinationTimezone:'Africa/Cairo',firstBus:'BASE-BUS',nextBus:'ONWARD-BUS',ready:true,meetingPoint:'Terminal A',borderCrossing:'Argeen'};
+ const connected={id:connectedId,companySlug:'fictional',date:'2027-01-01',connection,seats:[]};
+ const packet=data=>new Response(JSON.stringify({data}),{headers:{'content-type':'application/json'}});
+ const oldInterval=setInterval.bind(window);
+ window.setInterval=(fn,ms,...args)=>oldInterval(fn,ms===15000?80:ms,...args);
+ window.fetch=(input,options)=>{
+  const {pathname,searchParams}=new URL(input,location.href);
+  if(pathname.endsWith('/trips')&&searchParams.get('to')==='EG')return Promise.resolve(packet({items:[connected]}));
+  if(pathname.endsWith('/cities'))return Promise.resolve(packet({items:[{code:'SD',nameEn:'Khartoum',nameAr:'Khartoum'},{code:'EG',nameEn:'Aswan',nameAr:'Aswan'}]}));
+  if(pathname.endsWith('/trips/'+connectedId))return Promise.resolve(packet({...connected,connection:{...connection,nextBus:window.__newBus||connection.nextBus}}));
+  if(pathname.endsWith('/companies/fictional'))return Promise.resolve(packet({company:{nameEn:'Fictional',nameAr:'Fictional',tripCount:1},trips:[connected]}));
+  return previousFetch(input,options);
+ };
+ `});
+ const filtered='/marketplace?from=SD&to=EG&date=2027-01-01&passengers=2&lang=ar';
+ await send('Emulation.setDeviceMetricsOverride',{width:320,height:720,deviceScaleFactor:1,mobile:false});
+ await send('Page.navigate',{url:web.origin+filtered});
+ await until('Boolean(document.querySelector(".market-trip .market-book"))');
+ await evaluate('document.querySelector(".market-trip .market-book").click()');
+ await until('Boolean(document.querySelector(".market-connection"))');
+ assert.equal(await evaluate('document.documentElement.dir'),'rtl');
+ assert.equal(await evaluate('Boolean(document.querySelector("#market-seats"))'),false);
+ assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+2'));
+ await evaluate('document.querySelector("#market-connection-back").focus();window.__newBus="REPLACEMENT-BUS"');
+ await until('document.querySelector(".market-connection").textContent.includes("REPLACEMENT-BUS")');
+ assert.equal(await evaluate('document.activeElement.id'),'market-connection-back');
+ await evaluate('document.querySelector(".market-connection nav a").click()');
+ await until('Boolean(document.querySelector("#market-from"))');
+ assert.equal(await evaluate('location.pathname+location.search'),filtered);
+ await send('Page.navigate',{url:web.origin+'/company/fictional'});
+ await until('Boolean(document.querySelector(".market-trip .market-book"))');
+ await evaluate('document.querySelector(".market-trip .market-book").click()');
+ await until('Boolean(document.querySelector(".market-connection"))');
+ assert.equal(await evaluate('document.querySelector(".market-connection nav a").getAttribute("href")'),'/company/fictional');
+ console.log('Marketplace regressions passed: latest search, bilingual drafts, itinerary refresh, and return links.');
 }finally{await browser?.close();await web.close();}
