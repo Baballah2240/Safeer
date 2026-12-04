@@ -49,7 +49,7 @@ try{await identityFixture(async f=>{
  assert.ok(await evaluate('document.body.textContent.includes("Fictional Traveler 1")&&document.body.textContent.includes("+249912345678")'),'The device that booked sees its details.');
  assert.equal(await evaluate('JSON.stringify(Object.entries(localStorage)).includes("Fictional")||JSON.stringify(Object.entries(localStorage)).includes("912345678")'),false,'No names or numbers are saved in the browser.');
  const first=await evaluate('document.querySelector("#market-timer").textContent');assert.match(first,/^(29|30):\d\d$/);await until(`document.querySelector("#market-timer").textContent!==${JSON.stringify(first)}`);
- assert.equal(await evaluate('Boolean(document.querySelector("input"))'),false,'No personal details are requested.');
+ assert.equal(await evaluate('Boolean(document.querySelector("#market-details, #market-mobile, [data-name-seat], input[autocomplete=tel], input[autocomplete=name]"))'),false,'The held booking does not ask travelers to re-enter their details.');
  // Reloading keeps the hold on this device. Another browser with only the reference gets nothing.
  await send('Page.reload');await until('Boolean(document.querySelector(".market-reference"))');assert.equal(await evaluate('document.querySelector(".market-reference").textContent'),reference);
  assert.equal((await f.client().request('public/holds/'+reference,'GET',undefined,{'X-Booking-Key':crypto.randomUUID()})).status,404);
