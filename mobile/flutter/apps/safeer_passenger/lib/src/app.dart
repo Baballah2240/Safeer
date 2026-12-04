@@ -7,8 +7,8 @@ import 'my_trips.dart';
 import 'settings_screen.dart';
 
 // Shown in Settings; keep it equal to the version line in pubspec.yaml (D78).
-const passengerVersion = '0.28.0 (28000)';
-const passengerVersionCode = 28000;
+const passengerVersion = '0.28.1 (28001)';
+const passengerVersionCode = 28001;
 
 /// Shared services for the Passenger screens.
 class PassengerScope extends InheritedWidget {

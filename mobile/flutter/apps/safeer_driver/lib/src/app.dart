@@ -8,8 +8,8 @@ import 'sign_in_screen.dart';
 import 'trips_screen.dart';
 
 // Shown in Settings; keep it equal to the version line in pubspec.yaml (D78).
-const driverVersion = '0.28.0 (28000)';
-const driverVersionCode = 28000;
+const driverVersion = '0.28.1 (28001)';
+const driverVersionCode = 28001;
 
 class DriverScope extends InheritedWidget {
   const DriverScope({super.key, required this.session, required this.settings, required this.config, this.camera, required super.child});

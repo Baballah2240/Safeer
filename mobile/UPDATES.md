@@ -457,3 +457,5 @@ Validation: 28 unit tests, build/docs checks, 32 delayed-request shimmer layouts
 - Flutter 0.28.0, local build. Passenger and Driver trip cards use glass surfaces with a solid high-contrast fallback. Driver journey actions queue in encrypted device storage and retry after reconnect or app resume. Active-trip location uses opt-in Android foreground notifications and a separately designated company owner.
 
 - Mobile security review. Late replies from an older login cannot change the current session. Queued driver actions pause briefly after the server reports rate limiting or overload.
+
+- Flutter 0.28.1. Includes driver reconnection recovery, GPS cleanup when driver access is revoked, protection against delayed responses from a previous sign-in, and a retry delay when the server is busy.
