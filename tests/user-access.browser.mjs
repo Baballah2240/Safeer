@@ -27,9 +27,9 @@ try{await identityFixture(async f=>{
  await send('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});await send('Page.navigate',{url:web.origin+'/staff'});await signIn('owner@safeer.local',f.password);
  // Own platform permission.
  await openAccess();await shot('access-empty-1366-en');
- await evaluate('(()=>{const n=document.querySelector(\'#staff-dialog input[name=permissions][value="identity.audit.read"]\');n.checked=true;})()');
+ await evaluate('(()=>{const n=document.querySelector(\'#staff-dialog input[name=permissions][value="identity.users.read"]\');n.checked=true;})()');
  await fill('#staff-dialog [name=currentPassword]',f.password);await submit();await saved();
- assert.deepEqual((await f.admin.request(`identity/users/${uid}/access`)).data.permissions,['identity.audit.read']);
+ assert.deepEqual((await f.admin.request(`identity/users/${uid}/access`)).data.permissions,['identity.users.read']);
  // Add to a company with the company administrator role.
  await openAccess();await click('#staff-dialog [data-access-add]');await until('Boolean(document.querySelector("#staff-dialog [name=companyId]"))');
  await fill('#staff-dialog [name=companyId]',cid);await until('Boolean(document.querySelector("#staff-dialog [data-company-access] [name=roleId]"))');

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID, createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import pg from 'pg';
+import databaseSecurity from '../config/database-security.json' with {type:'json'};
 import {databaseConfig, readMigrations, migrationStatus, runMigrations} from '../database/migrate.mjs';
 import {hashPassword} from '../dist/api/security.js';
 
@@ -156,8 +157,13 @@ test('foundation schemas and migration ledger grant no public access', async () 
   await runMigrations(client, migrations);
   const result = await client.query("SELECT count(*)::int AS count FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) acl WHERE n.nspname IN ('safeer', 'safeer_meta') AND acl.grantee = 0");
   assert.equal(result.rows[0].count, 0);
+  const publicGrants = await client.query(`SELECT n.nspname,c.relname,acl.privilege_type
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    CROSS JOIN LATERAL aclexplode(c.relacl) acl
+    WHERE n.nspname IN ('safeer','safeer_meta') AND c.relkind IN ('r','p') AND acl.grantee=0`);
+  assert.deepEqual(publicGrants.rows, []);
   const tables = await client.query("SELECT tablename FROM pg_tables WHERE schemaname = 'safeer'");
-  assert.deepEqual(tables.rows.map(r=>r.tablename).sort(), ['users','sessions','city_photos','country_prices','journey_stop_events','roles','permissions','role_permissions','platform_user_roles','identity_audit','auth_throttles','companies','company_settings','branches','stations','company_roles','company_role_permissions','company_users','company_user_roles','support_access_grants','support_access_grant_permissions','company_audit','cities','routes','route_stops','seat_layouts','seat_layout_revisions','seat_layout_seats','buses','card_checkouts','drivers','trips','trip_stops','trip_assignments','company_public_profiles','bookings','seat_allocations','booking_events','booking_contacts','booking_passengers','company_payment_settings','station_counters','cash_sessions','document_sequences','payment_proofs','payments','receipts','tickets','refunds','document_prints','luggage_records','luggage_tags','luggage_events','luggage_exceptions','ticket_credentials','boarding_records','journey_events','journey_incidents','platform_settings','notification_events','notification_reads','passenger_accounts','passenger_booking_links','passenger_sessions','passenger_travelers','shipment_prices','shipments','shipment_items','shipment_tags','shipment_events','shipment_exceptions','shipment_payments','company_billing_plans','company_contracts','company_branding','company_invoices','route_fares'].sort());
+  assert.deepEqual(tables.rows.map(row=>row.tablename).sort(),Object.keys(databaseSecurity.tables).sort());
 }));
 
 test('migration CLI reports pending/applied status without echoing credentials', async () => fixture(async (client, url) => {
