@@ -2,5 +2,6 @@
   "defaultBodyBytes": 8192,
   "bookingBodyBytes": 65536,
   "brandingBodyBytes": 196608,
-  "paymentBodyBytes": 589824
+  "paymentBodyBytes": 589824,
+  "passengerProofBodyBytes": 11200000
 }

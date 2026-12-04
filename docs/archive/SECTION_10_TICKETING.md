@@ -50,3 +50,8 @@ Source checkpoint: archives/Safeer-0.11.0-Section-10-2026-11-02.zip, generated f
 ## Limits and next section
 
 Local only. Payments are recorded, not processed, and staff confirm transfers themselves. Partial and split payment are not available. Tickets have no QR code until Section 12. Stop before Section 11 (passenger luggage) until the owner approves it. Continue from [CURRENT_STATE](../CURRENT_STATE.md).
+
+
+### D147
+
+D147 adds Bankak file and serial-number submission with optional separate review and existing counter confirmation.

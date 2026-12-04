@@ -213,3 +213,8 @@ D63 refines each app around its own task: Driver trips/boarding versus passenger
 ## 2026-11-10 - My Trips glass redesign (D64)
 
 The owner-approved My Trips redesign keeps Safeer, its vanilla web/Nest/PostgreSQL stack and existing booking routes. Device-owned paid tickets have genuine QR presentation; weaker reference/mobile recovery remains masked and QR-free. Driver stays a separate workflow and package. See [the design/release handover](archive/MY_TRIPS_GLASS_0.17.0_2026-11-10.md).
+
+
+### D147
+
+D147 keeps cash at the company ticket window and adds Bankak receipt submission and staff verification.

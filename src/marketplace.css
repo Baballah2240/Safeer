@@ -68,3 +68,9 @@ html body .market-band.market-band-brand :is(h1,p,a,.market-company),html[data-a
 .market-parcel-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
 .market-parcel-primary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 20px;border-radius:999px;background:var(--accent);color:#fff;font-weight:700;text-decoration:none}
 @media(min-width:760px){.market-parcel{grid-template-columns:auto minmax(0,1fr) auto}.market-parcel-actions{grid-column:auto}}
+
+.market-offline-payment { display: grid; gap: .75rem; margin-block: 1rem; }
+.market-offline-payment label { display: grid; gap: .35rem; min-inline-size: 0; }
+.market-offline-payment :is(select,input) { inline-size: 100%; min-inline-size: 0; }
+.market-offline-payment fieldset:not([hidden]) { display: grid; gap: .75rem; min-inline-size: 0; }
+.market-offline-payment [data-offline-result]:empty { display: none; }

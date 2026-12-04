@@ -34,7 +34,7 @@ export class TicketingService {
   if(!(await c.query('SELECT 1 FROM safeer.companies WHERE id=$1',[cid])).rowCount)fail('NOT_FOUND',404);
   return action(c,p.id);
  },false);}
- overview(token:string,cid:string){return this.staff(token,cid,async c=>{const row=(await c.query('SELECT safeer.counter_overview($1) AS row',[cid])).rows[0].row;row.recentClosed=(await c.query('SELECT safeer.my_closed_sessions($1) AS row',[cid])).rows[0].row;if(row.settings){row.settings.card=(await c.query('SELECT safeer.company_card($1) AS on',[cid])).rows[0].on;}row.cardAvailable=cardReady((await c.query('SELECT safeer.company_country($1) AS row',[cid])).rows[0].row);return row;});}
+ overview(token:string,cid:string){return this.staff(token,cid,async c=>{const row=(await c.query('SELECT safeer.counter_overview($1) AS row',[cid])).rows[0].row;row.recentClosed=(await c.query('SELECT safeer.my_closed_sessions($1) AS row',[cid])).rows[0].row;if(row.settings){row.settings.bankakReview=(await c.query('SELECT safeer.bankak_review_policy($1) AS required',[cid])).rows[0].required;row.settings.card=(await c.query('SELECT safeer.company_card($1) AS on',[cid])).rows[0].on;}row.cardAvailable=cardReady((await c.query('SELECT safeer.company_country($1) AS row',[cid])).rows[0].row);return row;});}
  trip(token:string,cid:string,tid:string,from?:unknown,to?:unknown){uuid(tid);const f=stopIndex(from),l=stopIndex(to);return this.staff(token,cid,async c=>{const row=(await c.query('SELECT safeer.counter_trip($1,$2,$3::integer,$4::integer) AS row',[cid,tid,f,l])).rows[0].row;if(!row)fail('NOT_FOUND',404);return row;});}
  // D72: departures on one company-local day, for walk-in sales beyond the overview's next 100.
  trips(token:string,cid:string,day:unknown){
@@ -43,10 +43,10 @@ export class TicketingService {
   return this.staff(token,cid,async c=>(await c.query('SELECT safeer.counter_trips($1,$2::date) AS row',[cid,day])).rows[0].row);
  }
  async settings(token:string,cid:string,input:unknown){
-  const data=body(input,['bankTransfer','mobileWallet','card','version','currentPassword']);if(data.card!==undefined&&typeof data.card!=='boolean')fail('INVALID_INPUT');
+  const data=body(input,['bankTransfer','mobileWallet','card','bankakReview','version','currentPassword']);if(data.bankakReview!==undefined&&typeof data.bankakReview!=='boolean')fail('INVALID_INPUT');if(data.card!==undefined&&typeof data.card!=='boolean')fail('INVALID_INPUT');
   if(typeof data.bankTransfer!=='boolean'||typeof data.mobileWallet!=='boolean'||!Number.isSafeInteger(data.version)||Number(data.version)<0)fail('INVALID_INPUT');
   await this.identity.reauthenticate(token,data.currentPassword);
-  return this.staff(token,cid,async(c,actor)=>{await c.query('SELECT safeer.save_payment_settings($1,$2,$3,$4,$5)',[cid,actor,data.bankTransfer,data.mobileWallet,data.version]);if(typeof data.card==='boolean')await c.query('SELECT safeer.save_card_payments($1,$2,$3)',[cid,actor,data.card]);return {id:cid};});
+  return this.staff(token,cid,async(c,actor)=>{await c.query('SELECT safeer.save_payment_settings($1,$2,$3,$4,$5)',[cid,actor,data.bankTransfer,data.mobileWallet,data.version]);if(typeof data.bankakReview==='boolean')await c.query('SELECT safeer.bankak_review_policy($1,$2)',[cid,data.bankakReview]);if(typeof data.card==='boolean')await c.query('SELECT safeer.save_card_payments($1,$2,$3)',[cid,actor,data.card]);return {id:cid};});
  }
  async counter(token:string,cid:string,id:string|undefined,input:unknown){
   if(id)uuid(id);const data=body(input,id?['code','name','active','version','currentPassword']:['stationId','code','name','currentPassword']);
@@ -67,9 +67,33 @@ export class TicketingService {
   return this.staff(token,cid,async(c,actor)=>{const row=(await c.query('SELECT safeer.close_session($1,$2,$3,$4,$5) AS row',[cid,actor,sid,counted,note])).rows[0].row;if(!row)fail('NOT_FOUND',404);return row;});
  }
  pay(token:string,cid:string,bid:string,input:unknown){
-  uuid(bid);const data=body(input,['method','reference','key','lateReason','proof']),kind=method(data.method),reference=methodReference(kind,data.reference),proof=paymentProof(kind,data.proof),late=optional(data.lateReason,300),key=keyHash('payment',cid,data.key);
-  const request=digest(`safeer-payment-request-v1:${data.key}:`+JSON.stringify([bid,kind,reference]));
-  return this.staff(token,cid,async(c,actor)=>{const row=(await c.query('SELECT safeer.counter_pay($1,$2,$3,$4,$5,$6,$7,$8) AS row',[cid,bid,actor,kind,reference,key,request,late])).rows[0].row;if(!row)fail('NOT_FOUND',404);await attachProof(c,cid,bid,actor,proof);return row;});
+  uuid(bid);const data=body(input,['method','reference','key','lateReason','proof','useUploadedProof']),kind=method(data.method),uploaded=data.useUploadedProof===true,late=optional(data.lateReason,300),key=keyHash('payment',cid,data.key);
+  if(data.useUploadedProof!==undefined&&typeof data.useUploadedProof!=='boolean'||uploaded&&(kind!=='bank_transfer'||data.proof!=null||data.reference!=null))fail('INVALID_INPUT');
+  const entered=uploaded?null:methodReference(kind,data.reference);
+  const proof=uploaded?null:paymentProof(kind,data.proof);
+  return this.staff(token,cid,async(c,actor)=>{
+   const savedReference=kind==='bank_transfer'?(await c.query('SELECT safeer.staff_bankak_reference($1,$2) AS reference',[cid,bid])).rows[0].reference as string|null:null;
+   if(uploaded&&!savedReference)fail('PROOF_REQUIRED');
+   if(savedReference&&!uploaded&&entered!==savedReference)fail('INVALID_INPUT');
+   const reference=savedReference??entered;
+   const request=digest(`safeer-payment-request-v1:${data.key}:`+JSON.stringify([bid,kind,reference]));
+   const row=(await c.query('SELECT safeer.counter_pay($1,$2,$3,$4,$5,$6,$7,$8) AS row',[cid,bid,actor,kind,reference,key,request,late])).rows[0].row;
+   if(!row)fail('NOT_FOUND',404);if(!savedReference)await attachProof(c,cid,bid,actor,proof);return row;
+  });
+ }
+ async passengerProof(token:string,cid:string,bid:string){
+  uuid(bid);return this.staff(token,cid,async c=>{
+   const row=(await c.query('SELECT * FROM safeer.staff_payment_choice($1,$2,true)',[cid,bid])).rows[0];
+   if(!row?.data)fail('NOT_FOUND',404);
+   return {type:row.content_type as string,data:row.data as Buffer};
+  });
+ }
+ reviewTransfer(token:string,cid:string,bid:string,input:unknown){
+  uuid(bid);const {approve}=body(input,['approve']);if(typeof approve!=='boolean')fail('INVALID_INPUT');
+  return this.staff(token,cid,async c=>{
+   if(!(await c.query('SELECT safeer.staff_payment_review($1,$2,$3) AS saved',[cid,bid,approve])).rows[0].saved)fail('NOT_FOUND',404);
+   return {id:bid};
+  });
  }
  async proof(token:string,cid:string,bid:string){uuid(bid);return this.staff(token,cid,async c=>{const row=(await c.query('SELECT * FROM safeer.payment_proof($1,$2)',[cid,bid])).rows[0];if(!row)fail('NOT_FOUND',404);return {type:row.content_type as string,data:row.data as Buffer};});}
  sale(token:string,cid:string,input:unknown){

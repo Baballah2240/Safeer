@@ -275,3 +275,35 @@ test('D114: a closed session has a manifest of every ticket sold in it, for its 
  assert.deepEqual(ok(await seller.c.request(s.base+'/counter'),200).recentClosed,[]);
  await assert.rejects(f.api.db.pool.query('SELECT safeer.session_manifest($1,$2)',[s.cid,session.id]),e=>e.code==='42501','Without a session, the function refuses.');
 }));
+
+test('cash stays at the counter and passenger Bankak proof follows the company review policy',async()=>identityFixture(async f=>{
+ const s=await setup(f,'bankak-passenger'),trip=await s.trip(),guest=f.client();
+ const settings=async(version,bankakReview)=>ok(await f.admin.request(s.base+'/payment-settings','PUT',{bankTransfer:true,mobileWallet:false,bankakReview,version,...s.pw}),200);
+ await settings(0,true);ok(await open(f,s));
+ const cashKey=randomUUID(),bankKey=randomUUID(),nextKey=randomUUID();
+ const cash=ok(await book(f,trip,['1'],cashKey)),bank=ok(await book(f,trip,['2'],bankKey));
+ const cashPath='public/holds/'+cash.reference+'/payment-choice',bankPath='public/holds/'+bank.reference+'/payment-choice';
+ const evidence='data:application/pdf;base64,'+Buffer.from('%PDF-1.4\nFictional receipt\n%%EOF').toString('base64');
+ assert.equal(ok(await guest.request(cashPath,'POST',{key:cashKey,method:'cash'})).paymentChoice.status,'cash');
+ assert.equal((await guest.request(bankPath,'POST',{key:randomUUID(),method:'cash'})).status,404);
+ const submitted=ok(await guest.request(bankPath,'POST',{key:bankKey,method:'bank_transfer',reference:'TEST-BK-01',proof:evidence}));
+ assert.equal(submitted.status,'held');assert.equal(submitted.paymentChoice.status,'submitted');
+ assert.equal(submitted.expiresAt,bank.expiresAt);
+ const bid=await bookingId(f,bank.reference),cashBid=await bookingId(f,cash.reference),receipt=s.base+'/bookings/'+bid+'/passenger-proof';
+ assert.equal((await guest.request(receipt)).status,401);
+ assert.match((await f.admin.request(receipt)).headers.get('content-disposition'),/attachment/);
+ assert.equal((await pay(f,s,bid,{method:'bank_transfer',useUploadedProof:true})).error.code,'BANKAK_REVIEW_REQUIRED');
+ ok(await f.admin.request(receipt,'POST',{approve:true}));
+ ok(await pay(f,s,bid,{method:'bank_transfer',useUploadedProof:true}));
+ assert.equal(ok(await view(f,s,bid),200).payment.reference,'TEST-BK-01');
+ ok(await pay(f,s,cashBid));assert.equal(ok(await view(f,s,cashBid),200).payment.method,'cash');
+ const next=ok(await book(f,trip,['3'],nextKey)),nextPath='public/holds/'+next.reference+'/payment-choice';
+ assert.equal((await guest.request(nextPath,'POST',{key:nextKey,method:'bank_transfer',reference:'TEST-BK-01',proof:evidence})).error.code,'TRANSFER_REFERENCE_IN_USE');
+ const oversized='data:application/pdf;base64,'+Buffer.alloc(8*1024*1024+1,65).toString('base64');
+ assert.equal((await guest.request(nextPath,'POST',{key:nextKey,method:'bank_transfer',reference:'TEST-BK-02',proof:oversized})).status,413);
+ await settings(1,false);
+ ok(await guest.request(nextPath,'POST',{key:nextKey,method:'bank_transfer',reference:'TEST-BK-02',proof:evidence}));
+ ok(await pay(f,s,await bookingId(f,next.reference),{method:'bank_transfer',useUploadedProof:true}));
+ const audit=ok(await f.admin.request('identity/audit'),200).items;
+ assert.ok(audit.some(row=>row.action==='bankak.approved'&&row.actorName==='Safeer Test Owner'&&row.companyNameEn==='Fictional bankak-passenger'&&!Number.isNaN(Date.parse(row.occurredAt))));
+}));

@@ -83,7 +83,8 @@ export class ReservationService implements OnModuleInit,OnModuleDestroy {
   if(!row)fail('NOT_FOUND',404);
   // D136: offer card payment only to the holder (access key), on a held booking, when the company takes cards.
   const card=access!==null&&row.status==='held'&&cardReady(await this.one('SELECT safeer.booking_country($1) AS row',[code]))&&await this.one('SELECT safeer.booking_card($1) AS row',[code])===true;
-  return {...row,cardPayment:card,tickets:(row.tickets as Array<Record<string,unknown>>).map(({qrToken,...ticket})=>({...ticket,...(typeof qrToken==='string'?{qr:ticketQr(qrToken)}:{})}))};
+  const paymentChoice=access===null?null:await this.one('SELECT safeer.public_payment_choice($1,$2) AS row',[code,access]);
+  return {...row,paymentChoice,cardPayment:card,tickets:(row.tickets as Array<Record<string,unknown>>).map(({qrToken,...ticket})=>({...ticket,...(typeof qrToken==='string'?{qr:ticketQr(qrToken)}:{})}))};
  }
  // D89: the trip page for one journey (from and to are stop indexes; missing means the whole trip).
  async trip(id:string,from?:unknown,to?:unknown){uuid(id);const row=await this.one('SELECT safeer.public_trip($1,$2::integer,$3::integer) AS row',[id,stopIndex(from),stopIndex(to)]);if(!row)fail('NOT_FOUND',404);return row;}
@@ -122,6 +123,29 @@ export class ReservationService implements OnModuleInit,OnModuleDestroy {
  async lookup(input:unknown,client:string){
   const data=body(input,['reference','mobile']),code=ReservationService.reference(data.reference),mobile=mobileNumber(data.mobile,'INVALID_INPUT',await this.one('SELECT safeer.booking_country($1) AS row',[code]));
   return this.guarded(code,client,()=>this.presentation(code,null,mobile));
+ }
+ async paymentChoice(code:string,input:unknown,client:string){
+  if(!referencePattern.test(code))fail('NOT_FOUND',404);
+  const value=body(input,['key','method','reference','proof']),access=accessHash(value.key);
+  if(await this.spend('bankak-proof:'+client,1)>20)fail('RATE_LIMITED',429);
+  let reference:string|null=null, mime:string|null=null, bytes:Buffer|null=null;
+  if(value.method==='bank_transfer'){
+   reference=text(value.reference,1,100);
+   if(typeof value.proof!=='string')fail('PROOF_REQUIRED');
+   const match=/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value.proof as string);
+   if(!match)fail('INVALID_PROOF');
+   const [,contentType,encoded]=match!;
+   bytes=Buffer.from(encoded,'base64');mime=contentType;
+   if(!bytes.length||bytes.length>8*1024*1024)fail('PROOF_TOO_LARGE',413);
+   const format=mime==='image/jpeg'?bytes.subarray(0,3).equals(Buffer.from([255,216,255]))
+    :mime==='image/png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+    :mime==='image/webp'?bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'
+    :bytes.toString('ascii',0,5)==='%PDF-';
+   if(!format)fail('INVALID_PROOF');
+  }else if(value.method!=='cash'||value.reference!==undefined||value.proof!==undefined)fail('INVALID_INPUT');
+  const saved=await this.one('SELECT safeer.public_payment_submit($1,$2,$3,$4,$5,$6) AS row',[code,access,value.method,reference,mime,bytes]);
+  if(!saved)fail('NOT_FOUND',404);
+  return this.presentation(code,access,null);
  }
  // D136: pay a held booking by card. The passenger proves the booking with its access key, as for release.
  cardAvailable(country:unknown){return cardReady(country);}
@@ -196,7 +220,8 @@ export class ReservationService implements OnModuleInit,OnModuleDestroy {
  }
  async bookingDetail(token:string,cid:string,bid:string){uuid(cid);uuid(bid);return this.staff(token,cid,async(c,actor)=>{
   const row=(await c.query('SELECT safeer.staff_booking($1,$2) AS row',[cid,bid])).rows[0].row;if(!row)fail('NOT_FOUND',404);
-  await this.audit(c,cid,actor,'booking.viewed',bid);return row;
+  const choice=(await c.query('SELECT method,reference,status,review_required AS "reviewRequired" FROM safeer.staff_payment_choice($1,$2,false)',[cid,bid])).rows[0]??null;
+  await this.audit(c,cid,actor,'booking.viewed',bid);return {...row,paymentChoice:choice};
  });}
  async correct(token:string,cid:string,bid:string,input:unknown){
   uuid(cid);uuid(bid);const data=body(input,['mobile','travelers','seats','reason','version','currentPassword']),labels=seatLabels(data.seats),reason=text(data.reason,1,300),expected=version(data.version),mobile=mobileNumber(data.mobile,undefined,await this.one('SELECT safeer.company_country($1) AS row',[cid])),people=travelers(data.travelers,labels);

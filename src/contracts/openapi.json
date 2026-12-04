@@ -15352,6 +15352,145 @@
           }
         ]
       }
+    },
+    "/api/v1/public/holds/{reference}/payment-choice": {
+      "post": {
+        "summary": "Choose cash at the company counter or submit Bankak receipt evidence before hold expiry",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "key",
+                  "method"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "method": {
+                    "enum": [
+                      "cash",
+                      "bank_transfer"
+                    ]
+                  },
+                  "reference": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "proof": {
+                    "type": "string",
+                    "description": "PDF, JPEG, PNG, or WebP data URL. Up to 8 MiB before base64 encoding."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Payment choice recorded"
+          },
+          "409": {
+            "description": "Conflict or closed hold"
+          },
+          "413": {
+            "description": "Receipt too large"
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{id}/bookings/{bid}/passenger-proof": {
+      "get": {
+        "summary": "Download privately retained passenger Bankak proof",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Receipt attachment"
+          },
+          "403": {
+            "description": "Permission required"
+          }
+        }
+      },
+      "post": {
+        "summary": "Approve or reject the submitted Bankak receipt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "approve"
+                ],
+                "properties": {
+                  "approve": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Decision recorded"
+          },
+          "403": {
+            "description": "Company settings permission required"
+          }
+        }
+      }
     }
   },
   "components": {

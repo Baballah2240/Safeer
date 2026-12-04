@@ -23,7 +23,7 @@ import {BillingService} from './billing.service.js';
 import {IdentityError,sessionToken,validCsrf,csrf,fail} from './security.js';
 import {PassengerService,passengerToken,cookieValue,googleConfig} from './passenger.service.js';
 
-const bodyLimits=JSON.parse(readFileSync(new URL('../../config/http-limits.json',import.meta.url),'utf8')) as {defaultBodyBytes:number;bookingBodyBytes:number;brandingBodyBytes:number;paymentBodyBytes:number};
+const bodyLimits=JSON.parse(readFileSync(new URL('../../config/http-limits.json',import.meta.url),'utf8')) as {defaultBodyBytes:number;bookingBodyBytes:number;brandingBodyBytes:number;paymentBodyBytes:number;passengerProofBodyBytes:number};
 const version=JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8')).version;
 // Hosted HTTPS deployments add Secure; loopback development cannot use it over http.
 let secure='',webBase='',hostedWeb=false;
@@ -42,7 +42,7 @@ class Errors implements ExceptionFilter {
     const type=(error as {type?:string})?.type;
     if(type==='entity.parse.failed'||type==='entity.too.large'){res.status(type==='entity.too.large'?413:400).json({error:{code:'INVALID_REQUEST',message:'Send valid JSON within the limit for this endpoint.'}});return;}
     if(code==='23505'){const constraint=(error as {constraint?:string}).constraint||'';const loginConflict=constraint==='users_normalized_login_key';res.status(409).json({error:{code:loginConflict?'DUPLICATE_LOGIN':'DUPLICATE_RECORD',message:loginConflict?'That login is already in use.':'This code, slug or membership is already in use.'}});return;}
-    if(code==='P0001'&&['INVALID_REPORT','CONTENTS_NOT_DECLARED','INVALID_DESTINATION','INVALID_ITEMS','PRICE_MISSING','SHIPMENT_STATE','SHIPMENT_NOT_DEPARTED','SHIPMENT_EXCEPTION_OPEN','SHIPMENT_EXCEPTION_CLOSED','RECEIVER_NOT_VERIFIED','TAG_REQUIRED','EXPORT_LIMIT','TICKET_INVALID','TICKET_WRONG_TRIP','BOARDING_CLOSED','JOURNEY_STATE','LAST_COMPANY_ADMIN','COMPANY_LIMIT','CATALOG_LIMIT','RESOURCE_IN_USE','STATION_CITY_IN_USE','INVALID_ROUTE_STOPS','INACTIVE_ROUTE_RESOURCE','LAYOUT_IN_USE','INACTIVE_LAYOUT','INVALID_SEAT_LAYOUT','IMMUTABLE_REVISION','TRIP_NOT_DRAFT','TRIP_FINISHED','LUGGAGE_HELD','LUGGAGE_STATE','LUGGAGE_NOT_DEPARTED','LUGGAGE_EXCEPTION_OPEN','TICKET_REQUIRED','TAG_UNKNOWN','TAG_REPLACED','TAG_REASON_REQUIRED','REASON_REQUIRED','COLLECTION_NOT_VERIFIED','TRIP_NOT_READY','CONTRACT_ACCEPTED','CONTRACT_SUPERSEDED','INVALID_TRIP_STOPS','ASSIGNMENT_CONFLICT','INACTIVE_ASSIGNMENT','TRIP_RESOURCE_IN_USE','TRIP_NOT_BOOKABLE','INVALID_SEATS','SEATS_UNAVAILABLE','SEATS_HELD','IDEMPOTENCY_CONFLICT','HOLD_CLOSED','INVALID_PASSENGERS','STALE_VERSION','NO_OPEN_SESSION','SESSION_OPEN','SESSION_CLOSED','COUNTER_INACTIVE','COUNTER_BUSY','NOTE_REQUIRED','ALREADY_PAID','HOLD_ENDED','LATE_REASON_REQUIRED','METHOD_DISABLED','CURRENCY_MISMATCH','ALREADY_REFUNDED','NOT_PAID','REFUND_CLOSED','REFERENCE_REQUIRED','INVOICE_EXISTS','INVOICE_NO_CONTRACT','INVOICE_PERIOD_OPEN','INVOICE_CLOSED','SEGMENT_NOT_PRICED','INVALID_SEGMENT','INVALID_HOLD_HOURS','SESSION_STILL_OPEN'].includes((error as Error).message)){res.status(409).json({error:{code:(error as Error).message,message:'The change conflicts with a protected resource, route rule or local capacity.'}});return;}
+    if(code==='P0001'&&['INVALID_REPORT','CONTENTS_NOT_DECLARED','INVALID_DESTINATION','INVALID_ITEMS','PRICE_MISSING','SHIPMENT_STATE','SHIPMENT_NOT_DEPARTED','SHIPMENT_EXCEPTION_OPEN','SHIPMENT_EXCEPTION_CLOSED','RECEIVER_NOT_VERIFIED','TAG_REQUIRED','EXPORT_LIMIT','TICKET_INVALID','TICKET_WRONG_TRIP','BOARDING_CLOSED','JOURNEY_STATE','LAST_COMPANY_ADMIN','COMPANY_LIMIT','CATALOG_LIMIT','RESOURCE_IN_USE','STATION_CITY_IN_USE','INVALID_ROUTE_STOPS','INACTIVE_ROUTE_RESOURCE','LAYOUT_IN_USE','INACTIVE_LAYOUT','INVALID_SEAT_LAYOUT','IMMUTABLE_REVISION','TRIP_NOT_DRAFT','TRIP_FINISHED','LUGGAGE_HELD','LUGGAGE_STATE','LUGGAGE_NOT_DEPARTED','LUGGAGE_EXCEPTION_OPEN','TICKET_REQUIRED','TAG_UNKNOWN','TAG_REPLACED','TAG_REASON_REQUIRED','REASON_REQUIRED','COLLECTION_NOT_VERIFIED','TRIP_NOT_READY','CONTRACT_ACCEPTED','CONTRACT_SUPERSEDED','INVALID_TRIP_STOPS','ASSIGNMENT_CONFLICT','INACTIVE_ASSIGNMENT','TRIP_RESOURCE_IN_USE','TRIP_NOT_BOOKABLE','INVALID_SEATS','SEATS_UNAVAILABLE','SEATS_HELD','IDEMPOTENCY_CONFLICT','HOLD_CLOSED','INVALID_PASSENGERS','STALE_VERSION','NO_OPEN_SESSION','SESSION_OPEN','SESSION_CLOSED','COUNTER_INACTIVE','COUNTER_BUSY','NOTE_REQUIRED','ALREADY_PAID','HOLD_ENDED','LATE_REASON_REQUIRED','METHOD_DISABLED','CURRENCY_MISMATCH','ALREADY_REFUNDED','NOT_PAID','REFUND_CLOSED','REFERENCE_REQUIRED','INVOICE_EXISTS','INVOICE_NO_CONTRACT','INVOICE_PERIOD_OPEN','INVOICE_CLOSED','SEGMENT_NOT_PRICED','INVALID_SEGMENT','INVALID_HOLD_HOURS','SESSION_STILL_OPEN','PROOF_ALREADY_SUBMITTED','TRANSFER_REFERENCE_IN_USE','BANKAK_REVIEW_REQUIRED','PROOF_REQUIRED'].includes((error as Error).message)){res.status(409).json({error:{code:(error as Error).message,message:'The change conflicts with a protected resource, route rule or local capacity.'}});return;}
     if(code==='23P01'){res.status(409).json({error:{code:'SEATS_UNAVAILABLE',message:'Those seats have just been taken.'}});return;}
     if(['55P03','57014'].includes(code||'')){res.setHeader('Retry-After','5');res.status(503).json({error:{code:'BUSY',message:'Please try again in a moment.'}});return;}
     if(['23503','23514','42501'].includes(code||'')){res.status(code==='42501'?403:400).json({error:{code:code==='42501'?'FORBIDDEN':'INVALID_RESOURCE_SCOPE',message:'The resource does not belong to an allowed company or scope.'}});return;}
@@ -207,6 +207,7 @@ class ReservationController {
  @Post('holds/lookup') lookup(@Req() req:Request,@Body() data:unknown){return this.reservations.lookup(data,client(req)).then(reply);}
  @Get('holds/:reference') booking(@Req() req:Request,@Param('reference') reference:string){return this.reservations.booking(reference,req.headers['x-booking-key']).then(reply);}
  @Post('holds/:reference/release') release(@Req() req:Request,@Param('reference') reference:string,@Body() data:unknown){return this.reservations.release(reference,data,client(req)).then(reply);}
+ @Post('holds/:reference/payment-choice') choice(@Req() req:Request,@Param('reference') ref:string,@Body() data:unknown){return this.reservations.paymentChoice(ref,data,client(req)).then(reply);}
  @Post('holds/:reference/card') card(@Param('reference') reference:string,@Body() data:unknown){return this.reservations.cardCheckout(reference,data,webBase).then(reply);}
 }
 @Controller('api/v1/companies/:id/operations')
@@ -262,6 +263,12 @@ class TicketingController {
  @Post('counter/sessions/:sid/close') close(@Req() req:Request,@Param('id') id:string,@Param('sid') sid:string,@Body() data:unknown){return this.ticketing.closeSession(token(req),id,sid,data).then(reply);}
  @Post('counter/sales') sale(@Req() req:Request,@Param('id') id:string,@Body() data:unknown){return this.ticketing.sale(token(req),id,data).then(reply);}
  @Post('bookings/:bid/pay') pay(@Req() req:Request,@Param('id') id:string,@Param('bid') bid:string,@Body() data:unknown){return this.ticketing.pay(token(req),id,bid,data).then(reply);}
+ @Get('bookings/:bid/passenger-proof') async passengerProof(@Req() req:Request,@Param('id') id:string,@Param('bid') bid:string,@Res() res:Response){
+  const proof=await this.ticketing.passengerProof(token(req),id,bid);
+  const suffix=proof.type==='application/pdf'?'pdf':proof.type.split('/')[1];
+  file(res,proof.type,proof.data,{name:'safeer-bankak-receipt.'+suffix});
+ }
+ @Post('bookings/:bid/passenger-proof') review(@Req() req:Request,@Param('id') id:string,@Param('bid') bid:string,@Body() data:unknown){return this.ticketing.reviewTransfer(token(req),id,bid,data).then(reply);}
  @Get('bookings/:bid/payment-proof') async proof(@Req() req:Request,@Param('id') id:string,@Param('bid') bid:string,@Res() res:Response){const r=await this.ticketing.proof(token(req),id,bid);file(res,r.type,r.data);}
  @Post('bookings/:bid/refund') refund(@Req() req:Request,@Param('id') id:string,@Param('bid') bid:string,@Body() data:unknown){return this.ticketing.refund(token(req),id,bid,data).then(reply);}
  @Post('bookings/:bid/print') print(@Req() req:Request,@Param('id') id:string,@Param('bid') bid:string,@Body() data:unknown){return this.ticketing.print(token(req),id,bid,data).then(reply);}
@@ -384,7 +391,7 @@ export async function createIdentityApi({port=4321,webOrigin='http://127.0.0.1:4
         const session=passengerToken(req.headers.cookie);
         if(session&&!validCsrf(session,req.headers['x-csrf-token']))return res.status(403).json({error:{code:'CSRF_REJECTED',message:'Refresh the page and try again.'}});
       }
-      else if(req.path!=='/api/v1/auth/login'&&!/^\/api\/v1\/public\/holds(\/lookup|\/[^/]+\/(release|card))?$/.test(req.path)){
+      else if(req.path!=='/api/v1/auth/login'&&!/^\/api\/v1\/public\/holds(\/lookup|\/[^/]+\/(release|card|payment-choice))?$/.test(req.path)){
         let session:string;try{session=token(req);}catch{return res.status(401).json({error:{code:'UNAUTHENTICATED',message:'Sign in to continue.'}});}
         if(!validCsrf(session,req.headers['x-csrf-token']))return res.status(403).json({error:{code:'CSRF_REJECTED',message:'Refresh the staff page and try again.'}});
       }
@@ -392,8 +399,10 @@ export async function createIdentityApi({port=4321,webOrigin='http://127.0.0.1:4
     }
     next();
   });
+  const passengerProofPath=/^\/api\/v1\/public\/holds\/[^/]+\/payment-choice$/;
+  const proofJson=json({limit:bodyLimits.passengerProofBodyBytes,strict:true});
   const paymentJson=json({limit:bodyLimits.paymentBodyBytes,strict:true}),standardJson=json({limit:bodyLimits.defaultBodyBytes,strict:true}),bookingJson=json({limit:bodyLimits.bookingBodyBytes,strict:true}),brandingJson=json({limit:bodyLimits.brandingBodyBytes,strict:true});
-  app.use((req:Request,res:Response,next:()=>void)=>(req.method==='POST'&&req.path==='/api/v1/public/holds'?bookingJson:req.method==='PUT'&&brandingPath.test(req.path)?brandingJson:req.method==='POST'&&paymentPath.test(req.path)?paymentJson:standardJson)(req,res,next));
+  app.use((req:Request,res:Response,next:()=>void)=>(req.method==='POST'&&passengerProofPath.test(req.path)?proofJson:req.method==='POST'&&req.path==='/api/v1/public/holds'?bookingJson:req.method==='PUT'&&brandingPath.test(req.path)?brandingJson:req.method==='POST'&&paymentPath.test(req.path)?paymentJson:standardJson)(req,res,next));
   try{await app.listen(port,'127.0.0.1');}catch(error){await app.close();throw error;}
   const address=app.getHttpServer().address();
   return {app,origin:`http://127.0.0.1:${address.port}`,identity:app.get(IdentityService),db:app.get(Database),close:()=>app.close()};

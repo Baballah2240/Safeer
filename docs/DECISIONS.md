@@ -452,3 +452,7 @@ Owner approved Noto Sans Arabic for Arabic and Inter for English/numerals across
 ## Mobile shimmer loading - 2026-11-12
 
 Use shared, theme-aware skeleton cards for Booking, saved trips, Driver, Staff and shipment lookup while requests are pending. Keep the app name and menu visible; no top progress strip or artificial loading delay. Decorative shapes are hidden from assistive technology, with one translated status and reduced-motion support. No native version change.
+
+### D147 ? Audit and passenger payment evidence
+
+Expose named platform and company actions to the Super Administrator. Default new schedules and company forms to Bawaba's two-hour hold. Retain existing configured deadlines and counter cash settlement. Passenger Bankak proof is attached to its booking and verified by staff before payment is recorded.

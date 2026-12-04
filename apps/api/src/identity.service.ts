@@ -246,7 +246,9 @@ export class IdentityService implements OnModuleInit {
       await this.audit(c,p.id,id?'role.updated':'role.created',roleId);return {id:roleId};
     });
   }
-  async auditLog(token:string){return this.db.transaction(async c=>{await this.principal(c,token,'identity.audit.read');return {items:(await c.query('SELECT id,actor_id AS "actorId",action,target_id AS "targetId",occurred_at AS "occurredAt" FROM safeer.identity_audit ORDER BY occurred_at DESC,id LIMIT 100')).rows};},false);}
+  async auditLog(token:string){return this.db.transaction(async c=>{const p=await this.principal(c,token,'identity.audit.read');if(!p.superAdministrator)fail('FORBIDDEN',403);
+   await c.query("SELECT set_config('safeer.session_token',$1,true)",[token]);
+   return {items:(await c.query('SELECT * FROM safeer.platform_audit_history()')).rows};},false);}
   async bootstrap(email:string,name:string){
     const normalized=login(email),displayName=text(name),temporaryPassword=secret().slice(0,24),encoded=await hashPassword(temporaryPassword);
     return this.db.transaction(async c=>{

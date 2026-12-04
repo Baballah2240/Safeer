@@ -179,3 +179,8 @@ D63 mobile-menu follow-up: separate app identity, descriptive navigation, groupe
 ## 2026-11-10 - My Trips glass redesign (D64)
 
 D64 adds My Trips, guest Profile/settings, passenger-count search intent, itinerary/ticket presentation and exact app colors. It builds on the separately committed D59 shipments without rewriting that migration or its workflows. Deployment and download evidence are tracked separately from source checks. See [the design/release handover](archive/MY_TRIPS_GLASS_0.17.0_2026-11-10.md).
+
+
+### D147
+
+D147 adds Bankak receipt intake and optional approval using existing box-office settlement.

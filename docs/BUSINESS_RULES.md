@@ -251,3 +251,8 @@ D63 keeps paid-ticket/boarding/booking authority and offline station payment rul
 ## 2026-11-10 - My Trips glass redesign (D64)
 
 My Trips is a view of existing bookings, not a new passenger account or payment channel. Booking keys remain on the device; other-device lookup stays masked and QR-free. Unpaid reservations have no ticket QR; refunds/cancellation remove QR presentation. Driver boarding remains an authenticated server check. Generated coach artwork is illustrative, never an assigned-vehicle claim. See [the design/release handover](archive/MY_TRIPS_GLASS_0.17.0_2026-11-10.md).
+
+
+### D147
+
+A receipt does not settle a booking. A cashier confirms the transfer and issues the ticket. Companies may require a separate receipt approval first.

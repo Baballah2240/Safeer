@@ -351,3 +351,8 @@ Migration 0017_passenger_presentation.sql adds one fixed, read-only SECURITY DEF
 Migration 0020_passenger_accounts.sql (D68) adds passenger_accounts (unique provider+subject, email, chosen name, optional https picture and international mobile, version), passenger_sessions (hashed token, expiry, revocation, cascade on account delete), passenger_travelers (at most ten per account) and passenger_booking_links (one owner per booking, same-company booking FK). All four have forced RLS and no direct runtime privileges. Runtime functions: passenger_sign_in, passenger_me, passenger_sign_out, passenger_save_profile, passenger_link_booking (requires the booking device-key hash), passenger_unlink_booking, passenger_trips (reuses passenger_booking) and passenger_delete_account. Bookings are never altered.
 
 Migration 0021_member_contact.sql (D69) adds nullable company_users.phone (international +digits form) and company_users.job_title (1-80 non-blank characters). Existing memberships are unchanged; RLS, grants and assignments are unaffected.
+
+
+### D147
+
+Migration 0046 adds private passenger_payment_choices records and the company bankak_review policy.

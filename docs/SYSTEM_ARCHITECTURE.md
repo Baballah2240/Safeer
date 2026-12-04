@@ -248,3 +248,8 @@ D63 changes shared menu presentation and modal scroll/focus handling, immediatel
 ## 2026-11-10 - My Trips glass redesign (D64)
 
 src/passenger-ui.js holds route/timeline/ticket templates; src/passenger-glass.css scopes the exact palette to Booking/Driver. Existing /marketplace and /booking routes plus view=profile support bottom navigation. The read-only passenger projection supplies authoritative timestamps and schedule snapshots. QR geometry uses the existing ticketQr helper; raw QR token fields are removed from public API JSON. Route-only device cache excludes names, phones and QR credentials. See [the design/release handover](archive/MY_TRIPS_GLASS_0.17.0_2026-11-10.md).
+
+
+### D147
+
+Passenger checkout posts its payment choice with its booking key. The staff workspace reads receipt evidence through scoped endpoints.

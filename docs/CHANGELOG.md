@@ -635,3 +635,8 @@ The build now adds `<link rel="modulepreload">` for every script module each pag
 ## D117 — Cards and pop-ups match the workspace
 
 The home shortcut cards, every create/edit form (`#staff-dialog`), the notification centre and the new-notification card now use the minimal workspace look (plain surface, thin border, small radius, company accent for the main button) in light and dark, instead of the older green glass style. The selected notification filter is filled, unread notifications have an accent edge, and checkbox rows in forms are neutral. The headers browser test adds a temporary spacer when the compact staff home fits a tall screen.
+
+
+### D147
+
+Added named Super Administrator audit history and passenger cash or Bankak options.
