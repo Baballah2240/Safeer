@@ -1,5 +1,10 @@
 # Database schema and migration status
 
+## 2026-12-05 - Company transfer checkout
+
+Migration 0054 adds versioned receiving destinations, founding owner records, and scoped transfer reviewer grants. Proofs reference the destination revision, and posting reuses the payment and ticket ledger.
+
+
 ## Counter trips by day - D72, migration 0022, 2026-11-12
 
 Append-only migration 0022_counter_trip_day.sql adds the read-only SECURITY DEFINER projection safeer.counter_trips(uuid,date) with a fixed search_path and no PUBLIC execute: the same fields and company.ticketing.operate check as the counter overview's trip list, for published future departures on one company-local day (at most 100). The runtime role receives EXECUTE through grantIdentityRuntime and the reviewed function list in config/database-security.json. No table, constraint, RLS policy or data change. Company time-zone names are now also checked against pg_timezone_names by the API before they are saved.

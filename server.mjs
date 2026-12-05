@@ -13,7 +13,7 @@ const {version} = JSON.parse(readFileSync(new URL('./package.json', import.meta.
 // Connection options apply only to one hop. Each HTTP server owns its socket
 // lifetime/framing; forwarding these fields can contradict its own close limit.
 // D82: a company logo upload (PUT companies/:id/branding) may carry up to 96 KB of image data.
-const brandingPath=/^\/api\/v1\/(?:companies\/[^/]+\/branding|cities\/[^/]+\/photo)$/,paymentPath=/^\/api\/v1\/companies\/[^/]+\/(?:counter\/sales|bookings\/[^/]+\/pay)$/;
+const brandingPath=/^\/api\/v1\/(?:companies\/[^/]+\/(?:branding|transfer-settings)|cities\/[^/]+\/photo)$/,paymentPath=/^\/api\/v1\/companies\/[^/]+\/(?:counter\/sales|bookings\/[^/]+\/pay)$/;
 const passengerProofPath=/^\/api\/v1\/public\/holds\/[^/]+\/payment-choice$/;
 const forwardedHeaders=headers=>{
   const excluded=new Set(['connection','keep-alive','proxy-connection','proxy-authenticate','proxy-authorization','te','trailer','transfer-encoding','upgrade',...String(headers.connection||'').split(',').map(x=>x.trim().toLowerCase())]);
@@ -58,7 +58,7 @@ export async function startServer({port = 4320, built = false, identityApiUrl, p
     }catch{response.writeHead(400);response.end('Invalid request target');return;}
     // D66: only the Driver document may ask for local camera capture; audio remains disabled.
     // D93: the staff page previews a payment proof photo before sending it (a data: image made on the device).
-    if(path==='/staff')response.setHeader('Content-Security-Policy',response.getHeader('Content-Security-Policy').replace("img-src 'self'","img-src 'self' data: blob:"));
+    if(path==='/staff'||path.startsWith('/hold/')||path==='/booking')response.setHeader('Content-Security-Policy',response.getHeader('Content-Security-Policy').replace("img-src 'self'","img-src 'self' data: blob:"));
     if(path==='/driver')response.setHeader('Permissions-Policy','camera=(self), microphone=(), geolocation=(), payment=(), usb=()');
     const apiUrl=(typeof identityApiUrl==='function'?identityApiUrl():identityApiUrl)||process.env.SAFEER_AUTH_API_URL;
     if(path.startsWith('/api/v1/')&&apiUrl){

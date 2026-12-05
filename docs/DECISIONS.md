@@ -491,3 +491,7 @@ The first international corridor is Sudan and Egypt in both directions. Existing
 ## D154 (2026-12-05) - Multi-trip corridor booking verification
 
 The integration suite runs four domestic Sudan departures and four Sudan-to-Egypt departures against disposable PostgreSQL. It checks concurrent seat holds, conflict handling, retries, counter payments and ticket printing. Country-specific local phone normalization now applies consistently to the booking contact and travelers in public holds, staff corrections and counter sales. International-format numbers continue to work across the corridor. Linked bus changes remain preview-only.
+
+## 2026-12-05 - Company transfer destination and review
+
+The owner authorizes companies to choose passenger cash and direct bank transfer options, publish verified receiving details and a QR image, and delegate private proof review to chosen company staff. Rejection includes a customer-visible reason. Preserve hosted migration history and reuse the existing Bankak proof and payment ledger.

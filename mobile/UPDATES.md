@@ -463,3 +463,7 @@ Validation: 28 unit tests, build/docs checks, 32 delayed-request shimmer layouts
 - Mobile security review. Late replies from an older login cannot change the current session. Queued driver actions pause briefly after the server reports rate limiting or overload.
 
 - Flutter 0.28.1. Includes driver reconnection recovery, GPS cleanup when driver access is revoked, protection against delayed responses from a previous sign-in, and a retry delay when the server is busy.
+
+## 0.28.3 (28003) - Passenger transfer options
+
+Passenger checkout shows the company’s cash and bank options, receiving account and QR when available. Android’s system file picker accepts a supported receipt image or PDF. Open Payment methods from the confirmation page or a held booking in My Trips to send proof or refresh its review status. Driver shares the release version.

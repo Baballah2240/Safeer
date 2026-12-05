@@ -1,5 +1,11 @@
 // Arabic text: staff (moved from src/staff-i18n.js). Keys are the English text or a code; values are what is shown.
 export default {
+'Payment owner':'مالك إعدادات الدفع',
+'Assign payment owner':'تعيين مالك إعدادات الدفع',
+'This person can publish the company’s receiving account and QR and appoint reviewers.':'يمكن لهذا الشخص نشر حساب الشركة ورمز الدفع وتعيين المراجعين.',
+'Company payment instructions updated':'حُدثت تعليمات الدفع للشركة',
+'Transfer payments':'مدفوعات التحويل',
+'REPLACE_TRANSFER_QR':'استبدل رمز الدفع أو أزله عند تعديل بيانات الحساب.',
 'The first international corridor is Sudan and Egypt.':'أول مسار دولي يربط السودان ومصر.',
 "Home country":"بلد الشركة الأساسي",
 "Additional operating countries":"دول التشغيل الإضافية",

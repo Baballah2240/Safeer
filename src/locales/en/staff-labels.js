@@ -49,5 +49,6 @@ export default {
  "invoice.paid": "Safeer invoice paid",
  "payment.proof": "Bank transfer to check",
  "shipment.exception": "Shipment problem reported",
- "booking.refunded": "Booking refunded"
+ "booking.refunded": "Booking refunded",
+ "transfer.destination_published": "Company payment instructions updated"
 };

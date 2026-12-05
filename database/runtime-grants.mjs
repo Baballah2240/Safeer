@@ -55,7 +55,9 @@ export async function grantIdentityRuntime(client,role){
     GRANT SELECT ON safeer.trip_connections TO "${role}";
     GRANT EXECUTE ON FUNCTION safeer.schedule_connection(uuid,uuid,uuid,text,int,text),safeer.public_trip_connection(uuid),safeer.public_connection_rows(text,text,date,text) TO "${role}";
     GRANT EXECUTE ON FUNCTION safeer.platform_audit_history() TO "${role}";
-    GRANT EXECUTE ON FUNCTION safeer.public_payment_choice(text,text),safeer.public_payment_submit(text,text,text,text,text,bytea),safeer.staff_payment_choice(uuid,uuid,boolean),safeer.staff_payment_review(uuid,uuid,boolean),safeer.staff_bankak_reference(uuid,uuid),safeer.bankak_review_policy(uuid,boolean) TO "${role}";
+    REVOKE EXECUTE ON FUNCTION safeer.public_payment_submit(text,text,text,text,text,bytea),safeer.staff_payment_review(uuid,uuid,boolean) FROM "${role}";
+    GRANT EXECUTE ON FUNCTION safeer.passenger_transfer_owner_member(uuid),safeer.passenger_transfer_assign_owner(uuid,uuid,uuid),safeer.passenger_transfer_can_review(uuid),safeer.passenger_transfer_settings(uuid),safeer.passenger_transfer_publish(uuid,integer,boolean,text,text,text,text,boolean),safeer.passenger_transfer_delegate(uuid,uuid,boolean),safeer.passenger_transfer_queue(uuid,uuid),safeer.passenger_transfer_review(uuid,uuid,uuid,boolean,text,text) TO "${role}";
+    GRANT EXECUTE ON FUNCTION safeer.public_payment_choice(text,text),safeer.public_payment_submit(text,text,text,text,text,bytea,integer),safeer.staff_payment_choice(uuid,uuid,boolean),safeer.staff_bankak_reference(uuid,uuid),safeer.bankak_review_policy(uuid,boolean) TO "${role}";
     GRANT EXECUTE ON FUNCTION safeer.payment_proof_attach(uuid,uuid,uuid,text,bytea),safeer.payment_proof(uuid,uuid) TO "${role}";
     GRANT EXECUTE ON FUNCTION safeer.notifications_unread(),safeer.notifications_read_all() TO "${role}";
     GRANT EXECUTE ON FUNCTION safeer.public_book(uuid,text[],uuid,text,text,text,text,jsonb,integer,integer),safeer.counter_sale(uuid,uuid,uuid,text[],uuid,text,text,text,text,jsonb,text,text,text,integer,integer),safeer.public_trip(uuid,integer,integer),safeer.counter_trip(uuid,uuid,integer,integer) TO "${role}";

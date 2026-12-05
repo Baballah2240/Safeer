@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:safeer_core/safeer_core.dart';
 
 import 'app.dart';
+import 'transfer_payment_screen.dart';
 
 class ConfirmationScreen extends StatelessWidget {
-  const ConfirmationScreen({super.key, required this.booking, required this.holdMinutes});
+  const ConfirmationScreen({super.key, required this.booking, required this.holdMinutes, this.bookingKey});
+  final String? bookingKey;
   final Booking booking;
   final int holdMinutes;
 
@@ -37,7 +39,12 @@ class ConfirmationScreen extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 16),
-          StatusPanel(icon: Icons.storefront_outlined, tone: StatusTone.info, title: s.payAtStation(holdMinutes > 0 ? holdMinutes : 30), message: s.noQrYet, liveRegion: false),
+          if (!scope.repository.isDemo && bookingKey != null)
+            PrimaryButton(label: ar ? 'طرق الدفع' : 'Payment methods', icon: Icons.payments_outlined, onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => TransferPaymentScreen(booking: booking, bookingKey: bookingKey!)),
+            ))
+          else
+            StatusPanel(icon: Icons.storefront_outlined, tone: StatusTone.info, title: s.payAtStation(holdMinutes > 0 ? holdMinutes : 30), message: s.noQrYet, liveRegion: false),
           const SizedBox(height: 20),
           PrimaryButton(label: s.viewMyTrips, icon: Icons.confirmation_number_outlined, onPressed: () => scope.openTab(1)),
         ]),

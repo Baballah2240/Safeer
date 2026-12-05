@@ -15604,6 +15604,122 @@
           }
         }
       }
+    },
+    "/api/v1/companies/{id}/transfer-settings": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read or publish company passenger payment instructions",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "403": {
+            "description": "Permission required"
+          }
+        }
+      },
+      "put": {
+        "summary": "Read or publish company passenger payment instructions",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "403": {
+            "description": "Permission required"
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{id}/transfer-reviewers/{member}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "member",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Grant or revoke passenger transfer review access",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "403": {
+            "description": "Permission required"
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{id}/transfer-queue": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "List pending passenger transfer proofs",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "403": {
+            "description": "Permission required"
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{id}/transfer-owner": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Designate an active company member as the company payment owner",
+        "responses": {
+          "200": {
+            "description": "Owner changed"
+          },
+          "403": {
+            "description": "Platform administrator required"
+          }
+        }
+      }
     }
   },
   "components": {

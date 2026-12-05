@@ -82,16 +82,30 @@ await new Promise(r=>setTimeout(r,700));await shot('notification-card'); assert.
   await send('Page.navigate',{url:`${web.origin}/hold/${paid.reference}?lang=${lang}`});try{await until('Boolean(document.querySelector(".market-reference"))');}catch(error){await shot('paid-lookup-failure');writeFileSync(join(shots,'paid-lookup-failure.json'),JSON.stringify({theme,lang,width,body:await evaluate('document.querySelector(".market-main")?.textContent'),hasKey:await evaluate(`Boolean(localStorage.getItem('safeer-hold-${paid.reference}'))`),errors:await evaluate('window.__errors')},null,2));throw error;}assert.ok(await evaluate('document.body.textContent.includes("TKT-")'),`tickets ${theme}/${lang}/${width}`);assert.equal(await evaluate('Boolean(document.querySelector("#market-release")||document.querySelector("#market-timer"))'),false,'A paid booking has no countdown or release.');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+2'),`hold ${theme}/${lang}/${width}`);await shot(`${theme}-${lang}-tickets-${width}`);assert.deepEqual(await evaluate('window.__errors'),[],`${theme}/${lang}/${width}`);
   await send('Page.navigate',{url:`${web.origin}/staff?lang=${lang}`});await until('Boolean(document.querySelector("[data-tab=companies]"))');await click('[data-tab=companies]');await until(`Boolean(document.querySelector('[data-company-open="${cid}"]'))`);await click(`[data-company-open="${cid}"]`);await until('Boolean(document.querySelector("[data-company-section=station]"))');await click('[data-company-section=sessions]');await until('Boolean(document.querySelector("#sale-trip"))');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+2'),`station ${theme}/${lang}/${width}`);await shot(`${theme}-${lang}-station-${width}`);assert.deepEqual(await evaluate('window.__errors'),[],`station ${theme}/${lang}/${width}`);
  }}
+ const qr='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jFP0AAAAASUVORK5CYII=';
+ need(await f.admin.request(base+'/transfer-settings','PUT',{revision:0,cash:true,bank:'Fictional Bankak',holder:'Fictional Nile',account:'FICT-01',qr,keepQr:false,...pw}));
  const receiptKey=crypto.randomUUID(),receiptHold=need(await f.client().request('public/holds','POST',{tripId:id,seats:['16'],key:receiptKey,mobile:'0933333333',travelers:[{seat:'16',name:'Fictional Bankak Passenger'}]}));
  await evaluate(`localStorage.setItem('safeer-hold-${receiptHold.reference}','${receiptKey}')`);
  await send('Page.navigate',{url:`${web.origin}/hold/${receiptHold.reference}?lang=ar`});
  await until('Boolean(document.querySelector("#market-offline-payment"))');
  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+2'));
  await fill('#market-offline-payment [name=method]','bank_transfer');
+ await until('document.querySelector("[data-bankak-fields] img")?.naturalWidth>0');
+ assert.ok(await evaluate('document.querySelector("[data-bankak-fields]").textContent.includes("FICT-01")'));
  await fill('#market-offline-payment [name=reference]','BROWSER-BK-01');
  await evaluate(`(()=>{const transfer=new DataTransfer();transfer.items.add(new File(['%PDF-1.4 Fictional proof'],'receipt.pdf',{type:'application/pdf'}));document.querySelector('#market-offline-payment [type=file]').files=transfer.files;document.querySelector('#market-offline-payment').requestSubmit();})()`);
  await until('!document.querySelector("#market-offline-payment")&&Boolean(document.querySelector("#market-timer"))');
  assert.equal(need(await f.client().request('public/holds/'+receiptHold.reference,'GET',undefined,{'X-Booking-Key':receiptKey})).paymentChoice.status,'submitted');
+ assert.deepEqual(await evaluate('window.__errors'),[]);
+ await send('Page.navigate',{url:web.origin+'/staff?lang=en'});
+ await until('Boolean(document.querySelector("[data-tab=companies]"))');
+ await click('[data-tab=companies]');await until(`Boolean(document.querySelector('[data-company-open="${cid}"]'))`);
+ await click(`[data-company-open="${cid}"]`);await until('Boolean(document.querySelector("[data-company-section=transfers]"))');
+ await click('[data-company-section=transfers]');await until('Boolean(document.querySelector("[data-transfer-reject]"))');
+ await click('[data-transfer-reject]');await fill('#staff-dialog [name=reason]','Fictional account mismatch');await submit();
+ await until('!document.querySelector("#staff-dialog").open');
+ await send('Page.navigate',{url:`${web.origin}/hold/${receiptHold.reference}?lang=ar`});
+ await until('document.querySelector("#market-offline-payment")?.textContent.includes("Fictional account mismatch")');
  assert.deepEqual(await evaluate('window.__errors'),[]);
  console.log(`Section 10 ${built?'built':'source'} browser passed: counters, payment methods, sessions, payment, original and copy printing, refund, walk-in sale with a lost seat and a lost reply, session close with a difference, 32 bilingual/theme/layout combinations and no browser or security-policy errors.`);
 },{webOrigin:web.origin});}finally{await browser?.close();await web.close();}

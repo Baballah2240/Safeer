@@ -75,7 +75,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (_) => ConfirmationScreen(booking: booking, holdMinutes: widget.map.holdMinutes),
+          builder: (_) => ConfirmationScreen(booking: booking, holdMinutes: widget.map.holdMinutes, bookingKey: _key),
         ),
       );
     } on ApiException catch (e) {

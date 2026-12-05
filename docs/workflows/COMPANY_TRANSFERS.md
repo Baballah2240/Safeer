@@ -1,0 +1,9 @@
+# Company bank transfers and delegated review
+
+From **Sessions**, enable bank transfer for station settlement. From **Transfer payments**, the founding company owner can enable passenger cash, publish a bank or service name, account holder, account number, and optional QR. The owner reauthenticates for each update and receives a Safeer notification. Updating the bank details requires replacing or removing a previously saved QR. Migration 0054 starts existing companies with their recorded founding account. The platform administrator can designate the actual company owner from its active members under **Company staff → Assign payment owner**. After assignment, the previous owner loses the right to publish or delegate.
+
+Under **Company staff**, use the existing workflow to create the reviewer’s account if needed. Then grant or revoke that member under **Transfer payments**. The reviewer can download submitted evidence, check the transfer against bank records, and approve or reject it. Approval requires the existing station authority and an open payment session. It posts the payment, tickets and receipt in the same transaction. Rejection requires a reason that the passenger can read and allows a replacement while the hold is active. The proof queue retains the destination revision used for the submission, even after the owner updates instructions.
+
+Passengers can choose an offered method while the hold is active. With cash, give the booking reference at the station. With transfer, use the receiving details and attach a PDF, JPEG, PNG or WebP of up to 8 MB with its reference. A held booking can expire during review. If the hold ends after money was transferred, contact the company to resolve it. The review uses the original booking key and basic file format validation. Staff verify that the money reached the company before approving.
+
+Deploy the API and migration together before offering the new mobile payment screen to passengers.

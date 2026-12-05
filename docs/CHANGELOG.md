@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-05 - Company transfer checkout
+
+Added secure company receiving details, optional payment QR, passenger proof submission on web and Android, and delegated review.
+
+
 ## Security and bug check - 2026-11-22
 
 A review of today's changes (super administrator access, user access, the global work and the Countries page) with a new automatic security test. Two fixes: online payment return links can no longer be used to flood the payment provider with lookups, and the super administrator's trip list in the Driver app is limited to the next 30 days so it stays fast. No vulnerable dependencies were found.

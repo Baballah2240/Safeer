@@ -88,10 +88,43 @@ export class TicketingService {
    return {type:row.content_type as string,data:row.data as Buffer};
   });
  }
- reviewTransfer(token:string,cid:string,bid:string,input:unknown){
-  uuid(bid);const {approve}=body(input,['approve']);if(typeof approve!=='boolean')fail('INVALID_INPUT');
+ transferSettings(token:string,cid:string){
+  return this.staff(token,cid,async c=>(await c.query('SELECT safeer.passenger_transfer_settings($1) AS settings,safeer.passenger_transfer_can_review($1) AS reviewer,safeer.passenger_transfer_owner_member($1) AS "ownerMember"',[cid])).rows[0]);
+ }
+ async transferPublish(token:string,cid:string,input:unknown){
+  const data=body(input,['revision','cash','bank','holder','account','qr','keepQr','currentPassword']);
+  const bank=optional(data.bank,100),holder=optional(data.holder,100),account=optional(data.account,100);
+  if(typeof data.cash!=='boolean'||typeof data.keepQr!=='boolean'||Number(data.revision)<0||!Number.isSafeInteger(data.revision)||
+   (!data.cash&&!bank)||Boolean(bank)!==Boolean(holder)||Boolean(bank)!==Boolean(account))fail('INVALID_INPUT');
+  if(data.qr!==null){if(!bank||data.keepQr)fail('INVALID_INPUT');const image=paymentProof('bank_transfer',data.qr);if(!image||image.data.length>120000)fail('PROOF_TOO_LARGE');}
+  await this.identity.reauthenticate(token,data.currentPassword);
+  return this.staff(token,cid,async c=>(await c.query('SELECT safeer.passenger_transfer_publish($1,$2,$3,$4,$5,$6,$7,$8) AS row',[cid,data.revision,data.cash,bank,holder,account,data.qr,data.keepQr])).rows[0].row);
+ }
+ async transferAssignOwner(token:string,cid:string,input:unknown){
+  const data=body(input,['memberId','expectedOwner','currentPassword']),member=uuid(data.memberId),expected=data.expectedOwner===null?null:uuid(data.expectedOwner);
+  await this.identity.reauthenticate(token,data.currentPassword);
   return this.staff(token,cid,async c=>{
-   if(!(await c.query('SELECT safeer.staff_payment_review($1,$2,$3) AS saved',[cid,bid,approve])).rows[0].saved)fail('NOT_FOUND',404);
+   await c.query('SELECT safeer.passenger_transfer_assign_owner($1,$2,$3)',[cid,member,expected]);
+   return {id:member};
+  });
+ }
+ async transferDelegate(token:string,cid:string,member:string,input:unknown){
+  const data=body(input,['enabled','currentPassword']);uuid(member);
+  if(typeof data.enabled!=='boolean')fail('INVALID_INPUT');
+  await this.identity.reauthenticate(token,data.currentPassword);
+  return this.staff(token,cid,async c=>(await c.query('SELECT safeer.passenger_transfer_delegate($1,$2,$3) AS row',[cid,member,data.enabled])).rows[0].row);
+ }
+ transferQueue(token:string,cid:string,after:unknown){
+  return this.staff(token,cid,async c=>(await c.query('SELECT safeer.passenger_transfer_queue($1,$2) AS row',[cid,after===undefined?null:uuid(after)])).rows[0].row);
+ }
+ reviewTransfer(token:string,cid:string,bid:string,input:unknown){
+  const data=body(input,['approve','reason','submission']);uuid(bid);
+  if(typeof data.approve!=='boolean')fail('INVALID_INPUT');
+  const submission=uuid(data.submission);
+  const reason=data.approve?null:text(data.reason,1,300),key=digest('safeer-transfer-review:'+cid+':'+bid+':'+submission);
+  return this.staff(token,cid,async c=>{
+   const done=(await c.query('SELECT safeer.passenger_transfer_review($1,$2,$3,$4,$5,$6) AS done',[cid,bid,submission,data.approve,reason,key])).rows[0].done;
+   if(!done)fail('NOT_FOUND',404);
    return {id:bid};
   });
  }

@@ -43,6 +43,18 @@ class LivePassengerRepository implements PassengerRepository {
   @override
   Future<Booking> reserve(ReservationRequest request) async => Booking((await api.post('public/holds', request.toJson()) as Map).cast());
 
+  Future<Booking> choosePayment(String reference, String key, {
+    String? transferReference, String? proof, int? destinationRevision,
+  }) async => Booking((await api.post('public/holds/${Uri.encodeComponent(reference)}/payment-choice', {
+    'key': key,
+    'method': proof == null ? 'cash' : 'bank_transfer',
+    if (proof != null) ...{
+      'reference': transferReference,
+      'proof': proof,
+      'destinationRevision': destinationRevision,
+    },
+  }) as Map).cast());
+
   @override
   Future<Booking> booking(String reference, String key) async =>
       Booking((await api.get('public/holds/${Uri.encodeComponent(reference)}', headers: {'X-Booking-Key': key}) as Map).cast());

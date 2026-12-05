@@ -1,5 +1,10 @@
 # Development roadmap
 
+## 2026-12-05 - Company transfer checkout
+
+Company receiving instructions, private proof review, and the shared posting flow cover passenger bookings.
+
+
 ## Driver Trip Dashboard - D66, 2026-11-10
 
 D66 implements the Driver dashboard, one-tap camera boarding, passenger search/filters and independent Driver release. Physical-phone verification was declined by the owner; automated browser camera/video and isolated database verification cover this release. See [D66 handover](archive/DRIVER_TRIP_DASHBOARD_0.18.0_2026-11-10.md).

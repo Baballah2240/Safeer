@@ -1,5 +1,10 @@
 # Current state - read this first
 
+## 2026-12-05 - Company transfer checkout
+
+Company payment instructions and review use the [company transfer workflow](workflows/COMPANY_TRANSFERS.md).
+
+
 ## Stop-to-stop journeys - D89, 2026-11-15
 
 Passengers can book from any stop to a later stop. Each company sets prices between stops in Routes > Prices between stops (the whole route uses the trip fare; a journey without a price is not sold). Seats freed at a middle stop are sold again. The counter, tickets, the driver list and Operations show each passenger's stops ([D89](DECISIONS.md)). Live hosting needs migrations 0023-0025. The Android driver app already checks tickets through the server; showing each passenger's stops in it needs a new app build.

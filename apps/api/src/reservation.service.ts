@@ -125,7 +125,7 @@ export class ReservationService implements OnModuleInit,OnModuleDestroy {
  }
  async paymentChoice(code:string,input:unknown,client:string){
   if(!referencePattern.test(code))fail('NOT_FOUND',404);
-  const value=body(input,['key','method','reference','proof']),access=accessHash(value.key);
+  const value=body(input,['key','method','reference','proof','destinationRevision']),access=accessHash(value.key);
   if(await this.spend('bankak-proof:'+client,1)>20)fail('RATE_LIMITED',429);
   let reference:string|null=null, mime:string|null=null, bytes:Buffer|null=null;
   if(value.method==='bank_transfer'){
@@ -142,7 +142,8 @@ export class ReservationService implements OnModuleInit,OnModuleDestroy {
     :bytes.toString('ascii',0,5)==='%PDF-';
    if(!format)fail('INVALID_PROOF');
   }else if(value.method!=='cash'||value.reference!==undefined||value.proof!==undefined)fail('INVALID_INPUT');
-  const saved=await this.one('SELECT safeer.public_payment_submit($1,$2,$3,$4,$5,$6) AS row',[code,access,value.method,reference,mime,bytes]);
+  const revision=value.destinationRevision===undefined?null:version(value.destinationRevision);
+  const saved=await this.one('SELECT safeer.public_payment_submit($1,$2,$3,$4,$5,$6,$7) AS row',[code,access,value.method,reference,mime,bytes,revision]);
   if(!saved)fail('NOT_FOUND',404);
   return this.presentation(code,access,null);
  }

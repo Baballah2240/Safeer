@@ -1,5 +1,10 @@
 # Safeer / Sudan Transport - project master
 
+## 2026-12-05 - Company transfer checkout
+
+Company checkout supports station cash and direct bank transfer with delegated manual review. See [Company bank transfers](workflows/COMPANY_TRANSFERS.md).
+
+
 ## Driver Trip Dashboard - D66, 2026-11-10
 
 D66 adds the Driver Option B Trip Dashboard and signed Driver 0.18.0/18000 download. Booking stays on 0.17.0/17000. Assigned-trip operations, money policy and D59 shipments are preserved. See [D66 handover](archive/DRIVER_TRIP_DASHBOARD_0.18.0_2026-11-10.md).

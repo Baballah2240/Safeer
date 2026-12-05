@@ -139,7 +139,7 @@ class SafeerStrings {
   String get statusCanceled => _t('Trip cancelled', 'أُلغيت الرحلة');
   String get ticket => _t('Ticket', 'التذكرة');
   String get ticketNumber => _t('Ticket number', 'رقم التذكرة');
-  String get noQrYet => _t('Your QR ticket appears here after you pay at the station.', 'تظهر تذكرتك برمز QR هنا بعد الدفع في المحطة.');
+  String get noQrYet => _t('Your QR ticket appears here after payment is confirmed.', 'تظهر تذكرتك برمز QR هنا بعد تأكيد الدفع.');
   String get noQrClosed => _t('This booking has no valid ticket.', 'لا توجد تذكرة صالحة لهذا الحجز.');
   String qrSemantics(String number) => _t('Ticket QR code for $number', 'رمز QR للتذكرة $number');
   String get showAtBoarding => _t('Show this code to the driver when boarding.', 'اعرض هذا الرمز على السائق عند الصعود.');

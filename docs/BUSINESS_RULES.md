@@ -1,5 +1,10 @@
 # Business rules
 
+## 2026-12-05 - Company transfer checkout
+
+A company can choose passenger checkout methods. Transfer approval verifies bank receipt and issues tickets and a receipt through the existing station ledger. Rejection includes a customer-visible reason.
+
+
 ## Driver Trip Dashboard - D66, 2026-11-10
 
 D66 camera scans commit boarding immediately after server validation. Printed-number/keyboard Check ticket still requires Confirm boarding. Duplicate/retried scans return the same boarding record; unpaid, refunded, canceled, closed-window and revoked-assignment checks remain authoritative. Progress counts valid ticketed passengers, not vehicle capacity. Unavailable validation never becomes offline acceptance. Scheduled stop times are labeled; live ETA is unavailable unless supplied. See [D66 handover](archive/DRIVER_TRIP_DASHBOARD_0.18.0_2026-11-10.md).

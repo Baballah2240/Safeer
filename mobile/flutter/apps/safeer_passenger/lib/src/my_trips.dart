@@ -3,6 +3,7 @@ import 'package:safeer_core/safeer_core.dart';
 
 import 'app.dart';
 import 'ticket_screen.dart';
+import 'transfer_payment_screen.dart';
 
 /// Saved bookings first, then a refresh from the server. When the phone is offline the
 /// saved copies stay on screen, marked with the time they were saved.
@@ -182,6 +183,12 @@ class TripCard extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(child: Text(fresh ? s.updatedNow : s.savedCopy(f.dayTime(saved.savedAt)), style: t.bodySmall)),
         ]),
+        if (!saved.gone && b.openAt(DateTime.now()) && !scope.repository.isDemo)
+          TextButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TransferPaymentScreen(booking: b, bookingKey: saved.key))),
+            icon: const Icon(Icons.payments_outlined),
+            label: Text(ar ? 'طرق الدفع' : 'Payment methods'),
+          ),
         if (primary || showable.isNotEmpty) ...[
           const SizedBox(height: 14),
           if (showable.isNotEmpty)

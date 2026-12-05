@@ -1,5 +1,10 @@
 # System architecture
 
+## 2026-12-05 - Company transfer checkout
+
+Bank transfer checkout is shared between web and Flutter using the booking-key API. Owner-signed configuration and reviewer authorization are enforced in PostgreSQL.
+
+
 ## Driver update discovery - D67, 2026-11-10
 
 Driver update metadata is refreshed without a page/form/camera rerender, and its menu always exposes a download link plus Check for updates. Existing APK versions remain unchanged. See [D67 handover](archive/DRIVER_UPDATE_DISCOVERY_2026-11-10.md) for root cause, one-time old-client recovery and verification.
