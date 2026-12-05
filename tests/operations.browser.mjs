@@ -29,7 +29,7 @@ try{await identityFixture(async f=>{
  await open();
  assert.equal(await evaluate('document.querySelector(".ws-nav [data-company-section][aria-current=page]").textContent'),'Overview','Overview opens first and is selected in the sidebar.');
  // D95: Overview first, then dropdown groups; Settings starts closed.
- assert.deepEqual(await evaluate('[...document.querySelectorAll(".ws-nav .company-side-nav")].map(n=>[...n.querySelectorAll("button")].map(b=>b.textContent))'),[['Overview'],['Trips','Routes','Drivers','Vehicles'],['Bookings','Reports'],['Sessions','Station','Luggage','Shipments'],['Company profile','Branches & stations','Public page','Brand & theme','Plan & contract','Company staff','Company roles','Support access','Company audit']]);
+ assert.deepEqual(await evaluate('[...document.querySelectorAll(".ws-nav .company-side-nav")].map(n=>[...n.querySelectorAll("button")].map(b=>b.textContent))'),[['Overview'],['Trips','Routes','Drivers','Vehicles'],['Bookings','Transfer payments','Reports'],['Sessions','Station','Luggage','Shipments'],['Company profile','Branches & stations','Public page','Brand & theme','Plan & contract','Company staff','Company roles','Support access','Company audit']]);
  assert.equal(await evaluate('document.querySelector(".ws-nav #ws-side-group-settings").hidden'),true);
  await click('.ws-nav [data-side-toggle=planning]');assert.equal(await evaluate('document.querySelector(".ws-nav #ws-side-group-planning").hidden'),true);
  await click('.ws-nav [data-side-toggle=planning]');assert.equal(await evaluate('document.querySelector(".ws-nav [data-side-toggle=planning]").getAttribute("aria-expanded")'),'true');
