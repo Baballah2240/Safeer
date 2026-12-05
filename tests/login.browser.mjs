@@ -94,5 +94,11 @@ try{
   assert.doesNotMatch(await evaluate(photo+'.backgroundImage'),/coach-/,'the image is scoped to sign-in');
   assert.deepEqual(await evaluate('window.__errors'),[]);
  }
+ for(const page of ['staff','driver']){
+  await send('Page.navigate',{url:web.origin+'/'+page});
+  await until('!!document.querySelector(".app-masthead a.app-header-name img")');
+  await evaluate('document.querySelector(".app-masthead a.app-header-name img").click()');
+  await until('location.pathname==="/" && !!document.querySelector(".hero")');
+ }
  console.log('Login browser regressions passed: Staff/Driver desktop/mobile, startup races, language drafts, pending submission locks, invalid/offline retries, password clearing, and successful sign-in. '+(built?'Built':'Source')+' assets.');
 }finally{await browser?.close();await web.close();}

@@ -381,6 +381,7 @@
   html[data-app-surface] body:has(:is(#staff-login,#driver-login)) :is(#staff-app,#driver-app) .app-masthead button{
     background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none;
   }
+  html body .app-masthead a.app-header-name{min-width:44px;text-decoration:none}
   html[data-app-surface=staff] body:has(#staff-login) #staff-app .app-masthead .app-header-name{display:inline-flex}
   html[data-app-surface=driver] body:has(#driver-login) #driver-app .app-masthead>.app-menu-trigger{
     position:static;grid-column:1;grid-row:1;
