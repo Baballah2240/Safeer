@@ -38,9 +38,16 @@ try{
  const fill=(selector,value)=>evaluate(`document.querySelector(${JSON.stringify(selector)}).value=${JSON.stringify(value)}`);
  for(const page of ['staff','driver'])for(const width of [1366,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<700});
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:width<700?'reduce':'no-preference'}]});
   await send('Page.navigate',{url:web.origin+'/'+page});
   const form='#'+page+'-login';
   await until(`Boolean(window.__releaseSession)&&Boolean(document.querySelector('${form}'))`);
+  const photo = "getComputedStyle(document.body,'::before')";
+  assert.notEqual(await evaluate(photo+'.display'),'none','the photo layer is rendered');
+  assert.match(await evaluate(photo+'.backgroundImage'),width<700?/coach-800\.webp/:/coach-1672\.webp/);
+  assert.equal(await evaluate(photo+'.animationName'),width<700?'none':'safeer-sign-in-photo');
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.auth-card')).borderRadius"),'26px');
+  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'login fits the viewport');
   assert.equal(await evaluate(`document.querySelector('${form} button:not([type=button])').disabled`),true,'startup must block premature login');
   await fill(form+' [name=login]','fictional@safeer.local');
   await fill(form+' [name=password]','Startup fictional password');
@@ -77,6 +84,7 @@ try{
   await until('window.__loginCalls===3');await evaluate('window.__releaseLogin()');
   await until(`Boolean(document.querySelector('${page==='staff'?'#change-password,.staff-shortcuts,[data-tab=companies][aria-current=page]':'#driver-trips'}'))`);
   assert.equal(await evaluate(`Boolean(document.querySelector('${form}'))`),false);
+  assert.doesNotMatch(await evaluate(photo+'.backgroundImage'),/coach-/,'the image is scoped to sign-in');
   assert.deepEqual(await evaluate('window.__errors'),[]);
  }
  console.log('Login browser regressions passed: Staff/Driver desktop/mobile, startup races, language drafts, pending submission locks, invalid/offline retries, password clearing, and successful sign-in. '+(built?'Built':'Source')+' assets.');

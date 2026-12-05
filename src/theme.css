@@ -349,8 +349,32 @@
   html body dialog.market-drawer[open]{padding-top:calc(20px + var(--safe-top,0px))}
   html body .sidebar-toggle .toggle-close{display:none}
 
-  /* Professional sign-in card shared by Staff and Driver. */
-  html body .staff-panel.auth-card{width:100%;max-width:440px;margin:clamp(16px,5vh,56px) auto;padding:clamp(24px,6vw,36px);display:block;text-align:start}
+  /* Keep the photo and its motion behind the signed-out screen. */
+  html[data-app-surface] body:has(:is(#staff-login,#driver-login)){background:#0e2a20;isolation:isolate}
+  html[data-app-surface] body:has(:is(#staff-login,#driver-login))::before{
+    content:"";display:block;position:fixed;top:0;left:0;right:0;bottom:auto;z-index:-1;
+    height:100vh;height:100lvh;pointer-events:none;
+    background:
+      linear-gradient(90deg,#0e2a20df 0%,#0e2a207d 38%,transparent 72%),
+      linear-gradient(0deg,#0e2a20de,transparent 42%),
+      url(/src/coach-1672.webp) center center/cover no-repeat;
+  }
+  html[data-app-surface] body :is(#staff-app,#driver-app) main > .staff-panel.auth-card:has(.auth-form){
+    width:100%;max-width:440px;margin:clamp(24px,6svh,72px) auto;
+    padding:clamp(22px,5vw,38px);display:block;text-align:start;
+    background:var(--paper);border:1px solid var(--border);border-radius:26px;
+    box-shadow:0 24px 70px #0e171375;backdrop-filter:none;
+  }
+  html[data-app-surface] body :is(#staff-app,#driver-app) main .auth-card .auth-form :is(input[type=email],input[type=password],input[autocomplete=current-password]){
+    background:var(--page);color:var(--ink);border-color:var(--border);padding-inline-start:14px;
+  }
+  html body :is(.staff-main,.driver-shell main):has(>.auth-card) > :is(.driver-message,.staff-alert){
+    max-width:440px;margin-inline:auto;
+  }
+  html[data-app-surface=staff] body #staff-app .staff-main:has(>.auth-card)>.staff-workspace-footer,
+  html body #driver-app main:has(>.auth-card)>.driver-app-maintenance{
+    color:#fcf9f3;
+  }
   html body .auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}
   html body .auth-brand img{width:48px;height:48px;border-radius:14px;flex-shrink:0}
   html body .auth-brand>span{display:grid;gap:2px;min-width:0}
@@ -363,13 +387,38 @@
   html body .auth-form input{width:100%;min-height:52px;padding:0 14px;font-size:16px;border-radius:14px;box-sizing:border-box}
   html body .auth-input-wrap{position:relative;display:block}
   html body .auth-input-wrap input{padding-inline-end:56px}
-  html body .auth-card .auth-reveal,html body .auth-card .auth-reveal:hover:not(:disabled){position:absolute;inset-block:4px;inset-inline-end:4px;display:grid;place-items:center;width:46px;min-width:46px;height:auto;min-height:0;padding:0;border:0;border-radius:10px;background:transparent;box-shadow:none;color:var(--muted)}
+  html[data-app-surface] body :is(#staff-app,#driver-app) main .auth-card .auth-form .auth-reveal,
+  html[data-app-surface] body :is(#staff-app,#driver-app) main .auth-card .auth-form .auth-reveal:hover:not(:disabled){position:absolute;inset-block:4px;inset-inline-end:4px;display:grid;place-items:center;width:46px;min-width:46px;height:auto;min-height:0;padding:0;border:0;border-radius:10px;background:transparent;box-shadow:none;color:var(--muted)}
   html body .auth-card .auth-reveal[aria-pressed=true]{color:var(--accent)}
   html body .auth-reveal svg{width:20px;height:20px}
   html body .auth-card .auth-submit{width:100%;min-height:54px;margin-top:6px;font-size:1rem;border-radius:16px}
   html body .auth-note{display:flex;align-items:center;gap:10px;margin:22px 0 0;padding-top:18px;border-top:1px solid var(--border);color:var(--muted);font-size:.82rem;line-height:1.5}
   html body .auth-note svg{width:18px;height:18px;flex-shrink:0;color:var(--accent)}
   html body .auth-card .legal-links{margin-top:14px}
+}
+@keyframes safeer-sign-in-photo{
+  from{transform:scale(1)}
+  to{transform:scale(1.065) translateX(-.7%)}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+  html[data-app-surface] body:has(:is(#staff-login,#driver-login))::before{
+    animation:safeer-sign-in-photo 4.8s ease-out both;
+  }
+}
+@media screen and (min-width:960px){
+  html[data-app-surface] body :is(#staff-app,#driver-app) main > .staff-panel.auth-card:has(.auth-form),
+  html body :is(.staff-main,.driver-shell main):has(>.auth-card)>:is(.driver-message,.staff-alert){
+    margin-left:clamp(0px,3vw,56px);margin-right:auto;
+  }
+}
+@media screen and (max-width:759px){
+  html[data-app-surface] body:has(:is(#staff-login,#driver-login))::before{
+    background:
+      linear-gradient(0deg,#0e2a20 25%,#0e2a20ed 52%,transparent 84%),
+      url(/src/coach-800.webp) 62% 0/auto 54% no-repeat,
+      #0e2a20;
+  }
+  html[data-app-surface] body :is(#staff-app,#driver-app) main > .staff-panel.auth-card:has(.auth-form){margin-top:clamp(72px,12svh,124px)}
 }
 @media screen and (max-width:760px){
   /* Phone workspace menu: closed by default, slides in from the side on demand. */

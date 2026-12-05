@@ -529,8 +529,8 @@ html[data-app-surface=staff] body #staff-app .ws-nav-actions button:hover{backgr
 html[data-app-surface=staff] body #staff-app .ws-nav-foot p{display:grid;gap:2px;margin:0}
 
 /* D104: the minimal look on every staff page: white surfaces, light grey borders, compact spacing, small radii, colour only for status. */
-html[data-app-surface=staff] body:has(#staff-app){background:var(--ws-soft);background-image:none}
-html[data-app-surface=staff] body:has(#staff-app)::before,html[data-app-surface=staff] body:has(#staff-app)::after{display:none}
+html[data-app-surface=staff] body:has(#staff-app):not(:has(#staff-login)){background:var(--ws-soft);background-image:none}
+html[data-app-surface=staff] body:has(#staff-app):not(:has(#staff-login))::before,html[data-app-surface=staff] body:has(#staff-app)::after{display:none}
 html[data-app-surface=staff] body #staff-app .staff-topbar.app-masthead.staff-header{background:var(--ws-bg);box-shadow:none;border-bottom:1px solid var(--ws-line)}
 html[data-app-surface=staff] body #staff-app .staff-header :is(.header-icon,.app-bell,.staff-profile-button,.app-back){border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-bg);box-shadow:none;color:var(--ws-text)}
 html[data-app-surface=staff] body #staff-app .staff-header :is(.header-icon,.app-bell,.app-back):hover{background:var(--ws-hover)}
