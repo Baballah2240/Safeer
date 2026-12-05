@@ -356,12 +356,12 @@
     height:100vh;height:100lvh;pointer-events:none;
     background:
       linear-gradient(90deg,#0e2a20df 0%,#0e2a207d 38%,transparent 72%),
-      linear-gradient(0deg,#0e2a20de,transparent 42%),
+      linear-gradient(180deg,#0e2a20c9,transparent 22%,transparent 58%,#0e2a20de),
       url(/src/coach-1672.webp) center center/cover no-repeat;
   }
   html[data-app-surface] body :is(#staff-app,#driver-app) main > .staff-panel.auth-card:has(.auth-form){
-    width:100%;max-width:440px;margin:clamp(24px,6svh,72px) auto;
-    padding:clamp(22px,5vw,38px);display:block;text-align:start;
+    width:100%;max-width:440px;margin:clamp(8px,4svh,48px) auto;
+    padding:clamp(16px,3.5vw,32px);display:block;text-align:start;
     background:var(--paper);border:1px solid var(--border);border-radius:26px;
     box-shadow:0 24px 70px #0e171375;backdrop-filter:none;
   }
@@ -371,30 +371,47 @@
   html body :is(.staff-main,.driver-shell main):has(>.auth-card) > :is(.driver-message,.staff-alert){
     max-width:440px;margin-inline:auto;
   }
-  html[data-app-surface=staff] body #staff-app .staff-main:has(>.auth-card)>.staff-workspace-footer,
-  html body #driver-app main:has(>.auth-card)>.driver-app-maintenance{
-    color:#fcf9f3;
+  html[data-app-surface] body:has(:is(#staff-login,#driver-login)) :is(#staff-app,#driver-app) .app-masthead{
+    min-height:0;padding-block:6px;margin-block-end:0;
+    background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
   }
-  html body .auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}
-  html body .auth-brand img{width:48px;height:48px;border-radius:14px;flex-shrink:0}
+  html[data-app-surface] body:has(:is(#staff-login,#driver-login)) :is(#staff-app,#driver-app) .app-masthead :is(.app-header-name,button){
+    color:#fcf9f3;text-shadow:0 1px 4px #0e1311;
+  }
+  html[data-app-surface] body:has(:is(#staff-login,#driver-login)) :is(#staff-app,#driver-app) .app-masthead button{
+    background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none;
+  }
+  html[data-app-surface=staff] body:has(#staff-login) #staff-app .app-masthead .app-header-name{display:inline-flex}
+  html[data-app-surface=driver] body:has(#driver-login) #driver-app .app-masthead>.app-menu-trigger{
+    position:static;grid-column:1;grid-row:1;
+  }
+  html[data-app-surface] body #staff-app .staff-main:has(>.auth-card){padding-block:6px}
+  html[data-app-surface] body #staff-app .staff-main:has(>.auth-card)>.staff-workspace-footer,
+  html body #driver-app main:has(>.auth-card)>.driver-message .safeer-shimmer .shimmer-shapes{display:none}
+  html body #driver-app .driver-shell:has(.auth-card){padding-block-end:8px}
+  html body #driver-app main:has(>.auth-card)>.driver-app-maintenance{
+    color:#fcf9f3;max-width:440px;margin:0 auto;padding:0;border:0;text-align:center;
+  }
+  html body .auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  html body .auth-brand img{width:40px;height:40px;border-radius:12px;flex-shrink:0}
   html body .auth-brand>span{display:grid;gap:2px;min-width:0}
   html body .auth-brand strong{font-size:1rem;line-height:1.2}
   html body .auth-brand small{font-size:.78rem;color:var(--muted)}
   html body .auth-card h1{margin:0 0 6px;font-size:clamp(1.45rem,5.5vw,1.85rem);line-height:1.2}
-  html body .auth-card .auth-lead{margin:0 0 24px;color:var(--muted);font-size:.95rem;line-height:1.6}
-  html body .auth-form{display:grid;gap:18px;margin:0}
-  html body .auth-form label{display:grid;gap:8px;font-weight:600;font-size:.9rem;margin:0}
-  html body .auth-form input{width:100%;min-height:52px;padding:0 14px;font-size:16px;border-radius:14px;box-sizing:border-box}
+  html body .auth-card .auth-lead{margin:0 0 12px;color:var(--muted);font-size:.9rem;line-height:1.45}
+  html body .auth-form{display:grid;gap:10px;margin:0}
+  html body .auth-form label{display:grid;gap:4px;font-weight:600;font-size:.9rem;margin:0}
+  html body .auth-form input{width:100%;min-height:48px;padding:0 14px;font-size:16px;border-radius:14px;box-sizing:border-box}
   html body .auth-input-wrap{position:relative;display:block}
   html body .auth-input-wrap input{padding-inline-end:56px}
   html[data-app-surface] body :is(#staff-app,#driver-app) main .auth-card .auth-form .auth-reveal,
-  html[data-app-surface] body :is(#staff-app,#driver-app) main .auth-card .auth-form .auth-reveal:hover:not(:disabled){position:absolute;inset-block:4px;inset-inline-end:4px;display:grid;place-items:center;width:46px;min-width:46px;height:auto;min-height:0;padding:0;border:0;border-radius:10px;background:transparent;box-shadow:none;color:var(--muted)}
+  html[data-app-surface] body :is(#staff-app,#driver-app) main .auth-card .auth-form .auth-reveal:hover:not(:disabled){position:absolute;inset-block:2px;inset-inline-end:2px;display:grid;place-items:center;width:46px;min-width:46px;height:auto;min-height:0;padding:0;border:0;border-radius:10px;background:transparent;box-shadow:none;color:var(--muted)}
   html body .auth-card .auth-reveal[aria-pressed=true]{color:var(--accent)}
   html body .auth-reveal svg{width:20px;height:20px}
-  html body .auth-card .auth-submit{width:100%;min-height:54px;margin-top:6px;font-size:1rem;border-radius:16px}
-  html body .auth-note{display:flex;align-items:center;gap:10px;margin:22px 0 0;padding-top:18px;border-top:1px solid var(--border);color:var(--muted);font-size:.82rem;line-height:1.5}
+  html body .auth-card .auth-submit{width:100%;min-height:48px;margin-top:2px;font-size:1rem;border-radius:16px}
+  html body .auth-note{display:flex;align-items:center;gap:10px;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--border);color:var(--muted);font-size:.82rem;line-height:1.5}
   html body .auth-note svg{width:18px;height:18px;flex-shrink:0;color:var(--accent)}
-  html body .auth-card .legal-links{margin-top:14px}
+  html body .auth-card .legal-links{margin-top:8px;font-size:.79rem;line-height:1.45}
 }
 @keyframes safeer-sign-in-photo{
   from{transform:scale(1)}
@@ -414,11 +431,23 @@
 @media screen and (max-width:759px){
   html[data-app-surface] body:has(:is(#staff-login,#driver-login))::before{
     background:
-      linear-gradient(0deg,#0e2a20 25%,#0e2a20ed 52%,transparent 84%),
+      linear-gradient(180deg,#0e2a20d9,transparent 25%,#0e2a20ed 50%,#0e2a20 75%),
       url(/src/coach-800.webp) 62% 0/auto 54% no-repeat,
       #0e2a20;
   }
-  html[data-app-surface] body :is(#staff-app,#driver-app) main > .staff-panel.auth-card:has(.auth-form){margin-top:clamp(72px,12svh,124px)}
+  html[data-app-surface] body :is(#staff-app,#driver-app) main > .staff-panel.auth-card:has(.auth-form){margin-top:clamp(6px,calc((100svh - 575px) / 4),70px)}
+}
+@media screen and (max-height:680px){
+  html[data-app-surface] body :is(#staff-app,#driver-app) main > .staff-panel.auth-card:has(.auth-form){
+    margin-block:6px;padding-block:12px;
+  }
+  html[data-app-surface] body :is(#staff-app,#driver-app) main .auth-card .auth-brand{display:none}
+  html[data-app-surface] body :is(#staff-app,#driver-app) main .auth-card .auth-form{gap:8px}
+  html[data-app-surface] body :is(#staff-app,#driver-app) main .auth-card :is(.auth-lead,.auth-note,.legal-links){
+    font-size:.8rem;line-height:1.38;
+  }
+  html[data-app-surface] body :is(#staff-app,#driver-app) main .auth-card .auth-lead{margin-bottom:8px}
+  html[data-app-surface] body :is(#staff-app,#driver-app) main .auth-card .auth-note{margin-top:8px;padding-top:6px}
 }
 @media screen and (max-width:760px){
   /* Phone workspace menu: closed by default, slides in from the side on demand. */

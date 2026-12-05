@@ -36,13 +36,18 @@ try{
  };
  `});
  const fill=(selector,value)=>evaluate(`document.querySelector(${JSON.stringify(selector)}).value=${JSON.stringify(value)}`);
- for(const page of ['staff','driver'])for(const width of [1366,390]){
-  await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<700});
+ for(const page of ['staff','driver'])for(const [width,height] of [[1366,768],[390,844],[320,568]]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<700});
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:width<700?'reduce':'no-preference'}]});
   await send('Page.navigate',{url:web.origin+'/'+page});
   const form='#'+page+'-login';
   await until(`Boolean(window.__releaseSession)&&Boolean(document.querySelector('${form}'))`);
   const photo = "getComputedStyle(document.body,'::before')";
+  const header = "getComputedStyle(document.querySelector('.app-masthead'))";
+  assert.equal(await evaluate(header+'.backgroundColor'),'rgba(0, 0, 0, 0)');
+  assert.equal(await evaluate(header+'.backgroundImage'),'none');
+  assert.equal(await evaluate(header+'.backdropFilter'),'none');
+  const fitsPage = () => evaluate('document.documentElement.scrollHeight<=innerHeight+1');
   assert.notEqual(await evaluate(photo+'.display'),'none','the photo layer is rendered');
   assert.match(await evaluate(photo+'.backgroundImage'),width<700?/coach-800\.webp/:/coach-1672\.webp/);
   assert.equal(await evaluate(photo+'.animationName'),width<700?'none':'safeer-sign-in-photo');
@@ -56,9 +61,11 @@ try{
 
   await evaluate('window.__releaseSession()');
   await until(`!document.querySelector('${form} button:not([type=button])').disabled`);
+  assert.ok(await fitsPage(),page+' '+width+' initial sign-in fits vertically');
   await fill(form+' [name=login]','fictional@safeer.local');
   await fill(form+' [name=password]','Fictional password for browser test');
   await evaluate(`document.querySelector('${page==='staff'?'#staff-language':'[data-lang]'}').click()`);
+  assert.ok(await fitsPage(),page+' '+width+' translated sign-in fits vertically');
   assert.equal(await evaluate(`document.querySelector('${form} [name=login]').value`),'fictional@safeer.local');
   assert.equal(await evaluate(`document.querySelector('${form} [name=password]').value`),'Fictional password for browser test');
   assert.equal(await evaluate(`document.querySelector('${form}').outerHTML.includes('Fictional password for browser test')`),false,'password must not enter markup');
