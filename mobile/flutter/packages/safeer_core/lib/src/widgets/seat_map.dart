@@ -64,7 +64,7 @@ class _Seat extends StatelessWidget {
     final p = SafeerPalette.of(context);
     final taken = !seat.available && !selected;
     final state = selected ? s.seatSelected : (taken ? s.seatTaken : s.seatAvailable);
-    final bg = selected ? SafeerBrand.skyDeep : (taken ? p.seatTaken : p.seatFree);
+    final bg = selected ? SafeerBrand.action : (taken ? p.seatTaken : p.seatFree);
     final ink = selected ? Colors.white : (taken ? p.seatTakenInk : p.ink);
     return Semantics(
       button: true,
@@ -77,7 +77,7 @@ class _Seat extends StatelessWidget {
         color: bg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: selected ? Colors.white : (taken ? p.seatTaken : SafeerBrand.sky), width: selected ? 2 : 1.5),
+          side: BorderSide(color: selected ? Colors.white : (taken ? p.seatTaken : p.accent), width: selected ? 2 : 1.5),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -114,8 +114,8 @@ class SeatLegend extends StatelessWidget {
           Flexible(child: Text(label, style: Theme.of(context).textTheme.labelMedium)),
         ]);
     return Wrap(spacing: 16, runSpacing: 8, alignment: WrapAlignment.center, children: [
-      item(p.seatFree, SafeerBrand.sky, Icons.event_seat_outlined, p.ink, s.seatAvailable),
-      item(SafeerBrand.skyDeep, Colors.white, Icons.check_circle, Colors.white, s.seatSelected),
+      item(p.seatFree, p.accent, Icons.event_seat_outlined, p.ink, s.seatAvailable),
+      item(SafeerBrand.action, Colors.white, Icons.check_circle, Colors.white, s.seatSelected),
       item(p.seatTaken, p.seatTaken, Icons.close, p.seatTakenInk, s.seatTaken),
     ]);
   }

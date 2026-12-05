@@ -1,5 +1,9 @@
 # Decisions
 
+## Shared cream, green and orange palette ? 2026-12-05
+
+Website, Flutter Passenger and Flutter Driver use the existing warm Safeer brand in an approximate 60/30/10 hierarchy: cream and sand for most surfaces, deep green for navigation and supporting elements, burnt orange for primary actions with lighter orange accents. Dark mode uses charcoal-green surfaces. White remains on high-contrast labels and QR quiet zones.
+
 ## 2026-11-17 - Notifications panel and detail privacy
 
 D100: The owner asked for Notifications as a panel, not a full page. Notification details keep to the D14 rule that the feed points to records without copying private contents: no amounts or free-text notes; staff open the record for those. Notifications cannot be deleted: they are shared, audited events; Mark read hides them from Unread.

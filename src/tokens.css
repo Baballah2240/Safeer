@@ -1,16 +1,16 @@
-/* D76 warm Safeer palette for the website and the Android clients: sand, orange, deep green, charcoal, white.
+/* D76 warm Safeer palette for the website and the Android clients: cream and sand, deep green, and burnt orange.
    Text pairs meet WCAG AA; filled buttons use #B9530F (white text 4.88:1). */
 :root {
   color-scheme:light;font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-synthesis:none;color:var(--ink);background:var(--page);
-  --ink:#1d211f;--muted:#4e5651;--accent:#1f5d49;--warning:#8a5a00;--warning-fill:#e9a82b;--border:#e2d5be;--paper:#ffffff;--page:#faf5ec;
-  --surface:#ffffffed;--surface-soft:#ffffffb8;--glass-control:#ffffff4d;--glass-highlight:#ffffffa6;--glass-edge:#ffffffa6;--glass-shadow:#3c280f1c;--accent-wash:#e8772a14;
-  --page-art:radial-gradient(ellipse at 88% 8%,#f4a26138,transparent 48%),radial-gradient(ellipse at 12% 56%,#1f5d491a,transparent 46%),radial-gradient(ellipse at 68% 92%,#ffffffb3,transparent 50%);
-  --header-gap:calc(12px + var(--safe-top,0px));--header-glass:#ffffff40;--header-reflection:#ffffff8c;--header-edge:#ffffffbf;
-  --glass-tile:#ffffff8c;--glass-sheen:#ffffff45;--glass-rim:#ffffffb3;
+  --ink:#1d211f;--muted:#4e5651;--accent:#1f5d49;--warning:#8a5a00;--warning-fill:#e9a82b;--border:#e2d5be;--paper:#fcf9f3;--page:#faf5ec;
+  --surface:#fcf9f3ed;--surface-soft:#fcf9f3b8;--glass-control:#fcf9f34d;--glass-highlight:#fcf9f3a6;--glass-edge:#fcf9f3a6;--glass-shadow:#3c280f1c;--accent-wash:#e8772a14;
+  --page-art:radial-gradient(ellipse at 88% 8%,#f4a26138,transparent 48%),radial-gradient(ellipse at 12% 56%,#1f5d491a,transparent 46%),radial-gradient(ellipse at 68% 92%,#fcf9f3b3,transparent 50%);
+  --header-gap:calc(12px + var(--safe-top,0px));--header-glass:#fcf9f340;--header-reflection:#fcf9f38c;--header-edge:#fcf9f3bf;
+  --glass-tile:#fcf9f38c;--glass-sheen:#fcf9f345;--glass-rim:#fcf9f3b3;
   --sidebar-glass:#123a2dd9;--sidebar-sheen:#f3e9d82e;
   /* Compatibility aliases keep page components on the same material system. */
   --material-paper:var(--surface);--material-control:var(--glass-control);--material-enamel:linear-gradient(135deg,#b9530f,#9a4410);--material-navy:linear-gradient(130deg,#184b3a,#0e2a20);
-  --shadow-panel:0 10px 32px #3c280f0f,inset 0 1px 0 #ffffffa6;--shadow-control:0 4px 14px var(--glass-shadow),inset 0 1px 0 var(--glass-highlight),inset 1px 0 0 #ffffff45,inset 0 -1px 0 #3c280f1a;--shadow-inset:inset 0 1px 3px #3c280f08;
+  --shadow-panel:0 10px 32px #3c280f0f,inset 0 1px 0 #fcf9f3a6;--shadow-control:0 4px 14px var(--glass-shadow),inset 0 1px 0 var(--glass-highlight),inset 1px 0 0 #fcf9f345,inset 0 -1px 0 #3c280f1a;--shadow-inset:inset 0 1px 3px #3c280f08;
 }
 @media screen {
   :root:not([data-theme="light"]) {

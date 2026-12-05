@@ -30,7 +30,7 @@ class PrimaryButton extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            gradient: const LinearGradient(colors: [SafeerBrand.skyDeep, SafeerBrand.navy], begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd),
+            gradient: const LinearGradient(colors: [SafeerBrand.action, Color(0xFF9A4410)], begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd),
             border: Border.all(color: const Color(0x708CC8FF)),
             boxShadow: const [BoxShadow(color: Color(0x300B2D5B), blurRadius: 18, offset: Offset(0, 6))],
           ),

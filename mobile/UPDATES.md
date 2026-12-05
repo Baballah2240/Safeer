@@ -1,5 +1,9 @@
 # Safeer mobile status
 
+## Safeer Passenger and Driver 0.28.2 (28002) ? 2026-12-05
+
+Both Flutter apps use the website palette: cream surfaces, deep green navigation and burnt orange actions. The Android launch screens and app icons match. This version uses the existing signed Android update channel and preserves the Passenger and Driver application IDs.
+
 ## Global work in the apps - D135-D144, 2026-11-22 (source only, not yet released)
 
 safeer_core SafeerFormat.money shows each currency with its own decimals (KWD and LYD 3, XAF 0, others 2; same table as the website, D143), and the passenger app's translation files and language list came with D138. Trips already carry their company's currency and time zone. Online card payment (Paymob in Egypt, MyFatoorah in Kuwait, Saudi Arabia and Qatar) is on the booking website; the apps do not take cards. A new app release is needed for the money format to reach phones.

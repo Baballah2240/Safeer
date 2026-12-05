@@ -155,7 +155,7 @@ class ActiveTripCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(99),
-                    child: LinearProgressIndicator(value: expected == 0 ? 0 : boarded / expected, minHeight: 10, backgroundColor: p.raised, color: SafeerBrand.sky),
+                    child: LinearProgressIndicator(value: expected == 0 ? 0 : boarded / expected, minHeight: 10, backgroundColor: p.raised, color: p.accent),
                   ),
                 ]),
               ),

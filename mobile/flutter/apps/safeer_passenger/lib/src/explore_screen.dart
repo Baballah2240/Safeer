@@ -249,7 +249,7 @@ class _CityPickerState extends State<_CityPicker> {
                       ListTile(
                         title: Text(c.name.pick(ar), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                         subtitle: Text(ar ? c.name.en : c.name.ar),
-                        trailing: c == widget.current ? const Icon(Icons.check, color: SafeerBrand.sky) : null,
+                        trailing: c == widget.current ? Icon(Icons.check, color: SafeerPalette.of(context).accent) : null,
                         selected: c == widget.current,
                         onTap: () => Navigator.of(context).pop(c),
                       ),

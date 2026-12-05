@@ -10,14 +10,15 @@ const arabicFamily = 'packages/safeer_core/NotoSansArabic';
 ThemeData safeerTheme(Brightness brightness, {required bool arabic}) {
   final p = brightness == Brightness.dark ? SafeerPalette.dark : SafeerPalette.light;
   final dark = brightness == Brightness.dark;
+  final selection = dark ? const Color(0xFF314C40) : const Color(0xFFE2EEE7);
   final scheme = ColorScheme(
     brightness: brightness,
-    primary: dark ? p.accent : SafeerBrand.navy,
-    onPrimary: dark ? SafeerBrand.deepNavy : Colors.white,
-    secondary: SafeerBrand.sky,
-    onSecondary: Colors.white,
+    primary: dark ? p.accent : SafeerBrand.green,
+    onPrimary: dark ? SafeerBrand.forest : Colors.white,
+    secondary: dark ? const Color(0xFFC5D6CC) : SafeerBrand.support,
+    onSecondary: dark ? SafeerBrand.forest : Colors.white,
     tertiary: SafeerBrand.orange,
-    onTertiary: SafeerBrand.deepNavy,
+    onTertiary: SafeerBrand.forest,
     error: p.errorInk,
     onError: p.errorBg,
     surface: p.paper,
@@ -82,11 +83,11 @@ ThemeData safeerTheme(Brightness brightness, {required bool arabic}) {
       fillColor: p.paper,
       border: field,
       enabledBorder: field,
-      focusedBorder: field.copyWith(borderSide: const BorderSide(color: SafeerBrand.sky, width: 2)),
+      focusedBorder: field.copyWith(borderSide: BorderSide(color: dark ? p.accent : SafeerBrand.action, width: 2)),
       errorBorder: field.copyWith(borderSide: BorderSide(color: p.errorInk)),
       focusedErrorBorder: field.copyWith(borderSide: BorderSide(color: p.errorInk, width: 2)),
       labelStyle: style(16, FontWeight.w500, p.muted),
-      floatingLabelStyle: style(16, FontWeight.w600, dark ? p.accent : SafeerBrand.navy),
+      floatingLabelStyle: style(16, FontWeight.w600, dark ? p.accent : SafeerBrand.green),
       hintStyle: style(16, FontWeight.w400, p.muted),
       errorStyle: style(13, FontWeight.w500, p.errorInk),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -94,7 +95,7 @@ ThemeData safeerTheme(Brightness brightness, {required bool arabic}) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(64, 48),
-        backgroundColor: SafeerBrand.skyDeep,
+        backgroundColor: SafeerBrand.action,
         foregroundColor: Colors.white,
         textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         shape: shape,
@@ -103,31 +104,35 @@ ThemeData safeerTheme(Brightness brightness, {required bool arabic}) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(64, 48),
-        foregroundColor: dark ? p.accent : SafeerBrand.navy,
-        side: BorderSide(color: dark ? p.accent.withValues(alpha: 0.55) : SafeerBrand.navy.withValues(alpha: 0.4)),
+        foregroundColor: dark ? p.accent : SafeerBrand.green,
+        side: BorderSide(color: dark ? p.accent.withValues(alpha: 0.55) : SafeerBrand.green.withValues(alpha: 0.4)),
         textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         shape: shape,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(minimumSize: const Size(48, 48), foregroundColor: dark ? p.accent : SafeerBrand.navy, textStyle: text.labelLarge),
+      style: TextButton.styleFrom(minimumSize: const Size(48, 48), foregroundColor: dark ? p.accent : SafeerBrand.green, textStyle: text.labelLarge),
     ),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size(48, 48), foregroundColor: p.ink)),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: p.paper,
+      backgroundColor: dark ? p.paper : SafeerBrand.green,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: SafeerBrand.sky.withValues(alpha: dark ? 0.28 : 0.16),
-      labelTextStyle: WidgetStatePropertyAll(text.labelMedium),
-      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(color: s.contains(WidgetState.selected) ? (dark ? p.accent : SafeerBrand.navy) : p.muted)),
+      indicatorColor: dark ? selection : const Color(0xFFF3E9D8),
+      labelTextStyle: WidgetStatePropertyAll(text.labelMedium?.copyWith(color: dark ? p.ink : const Color(0xFFFCF9F3))),
+      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
+        color: s.contains(WidgetState.selected)
+            ? (dark ? p.ink : SafeerBrand.green)
+            : (dark ? p.muted : const Color(0xFFC5D6CC)),
+      )),
       height: 72,
     ),
     bottomSheetTheme: BottomSheetThemeData(backgroundColor: p.paper, surfaceTintColor: Colors.transparent, showDragHandle: true, dragHandleColor: p.muted),
     dialogTheme: DialogThemeData(backgroundColor: p.paper, surfaceTintColor: Colors.transparent, shape: shape),
-    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: dark ? p.raised : SafeerBrand.navy, contentTextStyle: text.bodyMedium?.copyWith(color: Colors.white)),
-    chipTheme: ChipThemeData(backgroundColor: p.paper, selectedColor: SafeerBrand.sky.withValues(alpha: dark ? 0.3 : 0.16), side: BorderSide(color: p.border), labelStyle: text.labelMedium, shape: StadiumBorder(side: BorderSide(color: p.border))),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(color: SafeerBrand.sky),
+    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: dark ? p.raised : SafeerBrand.green, contentTextStyle: text.bodyMedium?.copyWith(color: Colors.white)),
+    chipTheme: ChipThemeData(backgroundColor: p.paper, selectedColor: selection, side: BorderSide(color: p.border), labelStyle: text.labelMedium, shape: StadiumBorder(side: BorderSide(color: p.border))),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: dark ? p.accent : SafeerBrand.support),
     segmentedButtonTheme: SegmentedButtonThemeData(
-      style: SegmentedButton.styleFrom(selectedBackgroundColor: SafeerBrand.sky.withValues(alpha: dark ? 0.3 : 0.16), selectedForegroundColor: p.ink, foregroundColor: p.ink, side: BorderSide(color: p.border), minimumSize: const Size(48, 48)),
+      style: SegmentedButton.styleFrom(selectedBackgroundColor: selection, selectedForegroundColor: p.ink, foregroundColor: p.ink, side: BorderSide(color: p.border), minimumSize: const Size(48, 48)),
     ),
     listTileTheme: ListTileThemeData(iconColor: p.muted, textColor: p.ink, minVerticalPadding: 12),
   );

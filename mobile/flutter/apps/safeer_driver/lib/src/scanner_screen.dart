@@ -225,7 +225,7 @@ class _RoundAction extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, color: selected ? SafeerBrand.navy : Colors.white),
+              Icon(icon, color: selected ? SafeerBrand.green : Colors.white),
               if (wide) ...[
                 const SizedBox(width: 8),
                 Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
@@ -277,7 +277,7 @@ class _CameraProblem extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = SafeerStrings.of(context);
     return ColoredBox(
-      color: SafeerBrand.deepNavy,
+      color: SafeerBrand.forest,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

@@ -44,7 +44,7 @@ class SolidCard extends StatelessWidget {
     final p = SafeerPalette.of(context);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(18),
-      side: BorderSide(color: highlight ? SafeerBrand.sky : p.border, width: highlight ? 2 : 1),
+      side: BorderSide(color: highlight ? p.accent : p.border, width: highlight ? 2 : 1),
     );
     Widget content = Padding(padding: padding, child: child);
     if (semanticLabel != null) content = Semantics(label: semanticLabel, button: onTap != null, onTap: onTap, excludeSemantics: true, child: content);

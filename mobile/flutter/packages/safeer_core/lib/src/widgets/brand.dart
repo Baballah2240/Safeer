@@ -23,7 +23,7 @@ class _LogoPainter extends CustomPainter {
     canvas.scale(size.width / 120);
     const tile = Rect.fromLTWH(0, 0, 120, 120);
     final tileShape = RRect.fromRectAndRadius(tile, const Radius.circular(28));
-    canvas.drawRRect(tileShape, _shade(tile, const [Color(0xFF17407A), SafeerBrand.navy, Color(0xFF061A38)]));
+    canvas.drawRRect(tileShape, _shade(tile, const [Color(0xFF1F5D49), SafeerBrand.green, Color(0xFF0E2A20)]));
     canvas.save();
     canvas.clipRRect(tileShape);
     canvas.drawOval(const Rect.fromLTWH(-20, -46, 160, 92), Paint()..shader = RadialGradient(colors: [Colors.white.withValues(alpha: .16), Colors.white.withValues(alpha: 0)]).createShader(const Rect.fromLTWH(-20, -46, 160, 92)));
@@ -48,7 +48,7 @@ class _LogoPainter extends CustomPainter {
     canvas.drawOval(const Rect.fromLTWH(48, 92, 24, 6), Paint()
       ..color = Colors.black.withValues(alpha: .35)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
-    canvas.drawPath(pin, _shade(pinBox, const [Color(0xFF6CB8FF), SafeerBrand.sky, SafeerBrand.skyDeep]));
+    canvas.drawPath(pin, _shade(pinBox, const [Color(0xFFF4A261), SafeerBrand.orange, SafeerBrand.action]));
     // Rim light on the left edge and gloss on the top.
     canvas.drawPath(pin, Paint()
       ..style = PaintingStyle.stroke
@@ -63,11 +63,11 @@ class _LogoPainter extends CustomPainter {
     const body = Rect.fromLTWH(44, 26, 32, 34);
     final bodyShape = RRect.fromRectAndRadius(body, const Radius.circular(7));
     canvas.drawRRect(bodyShape.shift(const Offset(1.2, 2)), Paint()
-      ..color = const Color(0xFF0A3D80).withValues(alpha: .55)
+      ..color = const Color(0xFF123A2D).withValues(alpha: .55)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.6));
-    canvas.drawRRect(bodyShape, _shade(body, const [Colors.white, Color(0xFFDDE9F7)], from: Alignment.topCenter, to: Alignment.bottomCenter));
+    canvas.drawRRect(bodyShape, _shade(body, const [Colors.white, Color(0xFFF3E9D8)], from: Alignment.topCenter, to: Alignment.bottomCenter));
     const glass = Rect.fromLTWH(48.5, 31, 23, 13);
-    canvas.drawRRect(RRect.fromRectAndRadius(glass, const Radius.circular(2.5)), _shade(glass, const [Color(0xFF24518F), SafeerBrand.navy, Color(0xFF041431)]));
+    canvas.drawRRect(RRect.fromRectAndRadius(glass, const Radius.circular(2.5)), _shade(glass, const [Color(0xFF1F5D49), SafeerBrand.green, Color(0xFF0E2A20)]));
     canvas.drawLine(const Offset(51, 33.5), const Offset(58, 33.5), Paint()
       ..strokeWidth = 1.2
       ..strokeCap = StrokeCap.round
@@ -76,7 +76,7 @@ class _LogoPainter extends CustomPainter {
       canvas.drawCircle(Offset(x, 52), 4.2, Paint()
         ..color = SafeerBrand.orange.withValues(alpha: .45)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5));
-      canvas.drawCircle(Offset(x, 52), 3, Paint()..shader = RadialGradient(center: const Alignment(-.4, -.4), colors: const [Color(0xFFFFD08A), SafeerBrand.orange, Color(0xFFD86F00)]).createShader(Rect.fromCircle(center: Offset(x, 52), radius: 3)));
+      canvas.drawCircle(Offset(x, 52), 3, Paint()..shader = RadialGradient(center: const Alignment(-.4, -.4), colors: const [Color(0xFFFFD08A), SafeerBrand.orange, Color(0xFFB9530F)]).createShader(Rect.fromCircle(center: Offset(x, 52), radius: 3)));
     }
 
     // Road: a rounded orange band with a darker underside and a lit top edge.
@@ -87,8 +87,8 @@ class _LogoPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = width
       ..strokeCap = StrokeCap.round;
-    canvas.drawPath(road.shift(const Offset(0, 1.6)), stroke(7, Paint()..color = const Color(0xFFB85E00)));
-    canvas.drawPath(road, stroke(7, _shade(const Rect.fromLTWH(16, 90, 88, 14), const [Color(0xFFFFA733), SafeerBrand.orange], from: Alignment.topCenter, to: Alignment.bottomCenter)));
+    canvas.drawPath(road.shift(const Offset(0, 1.6)), stroke(7, Paint()..color = const Color(0xFF9A4410)));
+    canvas.drawPath(road, stroke(7, _shade(const Rect.fromLTWH(16, 90, 88, 14), const [Color(0xFFF4A261), SafeerBrand.orange], from: Alignment.topCenter, to: Alignment.bottomCenter)));
     canvas.drawPath(road.shift(const Offset(0, -1.6)), stroke(1.4, Paint()..color = Colors.white.withValues(alpha: .35)));
   }
 
