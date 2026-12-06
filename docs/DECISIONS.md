@@ -499,3 +499,7 @@ The owner authorizes companies to choose passenger cash and direct bank transfer
 ## Transfer proof preview
 
 The owner requests private image previews in Transfer payments, full-size image or PDF opening, a download action, and rejection reasons on the booked reservation. Preserve existing reviewer permissions and approval workflow.
+
+## Company sidebar accordion
+
+Company navigation groups keep a single disclosure open. Opening another group closes the previous one, and clicking the same group closes it. Desktop and mobile navigation share the preference per company. Collapsed links are removed from keyboard navigation, and reduced-motion settings disable the transition.

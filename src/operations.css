@@ -250,11 +250,14 @@ html[data-app-surface=staff] body .company-side-toggle svg:last-child{transition
 html[data-app-surface=staff] body .company-side-toggle[aria-expanded=false] svg:last-child{transform:rotate(-90deg)}
 html[dir=rtl][data-app-surface=staff] body .company-side-toggle[aria-expanded=false] svg:last-child{transform:rotate(90deg)}
 html[data-app-surface=staff] body .company-side-count{min-width:22px;height:20px;padding:0 6px;border-radius:999px;display:inline-grid;place-items:center;background:var(--accent-wash);color:var(--accent);font-size:.7rem;letter-spacing:0}
-html[data-app-surface=staff] body .company-side-group>.company-side-nav{padding-inline-start:10px;border-inline-start:1px solid var(--border);margin-inline-start:22px}
+html[data-app-surface=staff] body .company-side-group .company-side-nav{padding-inline-start:10px;border-inline-start:1px solid var(--border);margin-inline-start:22px}
 html[data-app-surface=staff] body .company-side-group.is-settings{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
 html[data-app-surface=staff] body .company-settings-button{display:inline-flex;align-items:center;gap:8px}
 html[data-app-surface=staff] body .company-settings-button svg{width:18px;height:18px}
-@media(prefers-reduced-motion:reduce){html[data-app-surface=staff] body .company-side-toggle svg:last-child{transition:none}}
+html[data-app-surface=staff] body .company-side-panel{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 200ms ease,opacity 160ms ease}
+html[data-app-surface=staff] body .company-side-panel>div{min-block-size:0;overflow:hidden}
+html[data-app-surface=staff] body .company-side-toggle[aria-expanded=true]+.company-side-panel{grid-template-rows:1fr;opacity:1}
+@media(prefers-reduced-motion:reduce){html[data-app-surface=staff] body :is(.company-side-toggle svg:last-child,.company-side-panel){transition:none}}
 /* D98/D99: notification button beside the menu button, iOS-style unread count, and the notification card. Staff workspace only. */
 html[data-app-surface=staff] body .app-masthead>.app-bell{position:fixed;inset-block-start:calc(28px + var(--safe-top,0px));inset-inline-start:68px;z-index:55;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;margin:0;display:grid;place-items:center;border-radius:999px;color:var(--ink);overflow:visible}
 html[data-app-surface=staff] body .app-bell svg{width:21px;height:21px}
@@ -414,7 +417,7 @@ html[data-app-surface=staff] body #staff-app .ws-rail,html[data-app-surface=staf
  html[data-app-surface=staff] body #staff-app .ws-nav .staff-nav button[aria-current=page] svg{color:var(--ws-text)}
  html[data-app-surface=staff] body #staff-app .ws-nav .company-side-name{margin:2px 6px 10px;padding:0 0 10px;border-bottom:1px solid var(--ws-line);font-size:.92rem;color:var(--ws-text)}
  html[data-app-surface=staff] body #staff-app .ws-nav button.company-side-toggle{min-height:30px;padding:4px 9px;font-size:.7rem;color:var(--ws-muted);border-radius:7px}
- html[data-app-surface=staff] body #staff-app .ws-nav .company-side-group>.company-side-nav{margin-inline-start:14px;padding-inline-start:8px;border-inline-start:1px solid var(--ws-line)}
+ html[data-app-surface=staff] body #staff-app .ws-nav .company-side-group .company-side-nav{margin-inline-start:14px;padding-inline-start:8px;border-inline-start:1px solid var(--ws-line)}
  html[data-app-surface=staff] body #staff-app .ws-nav .company-side-group.is-settings{border-top-color:var(--ws-line)}
  html[data-app-surface=staff] body #staff-app .ws-nav-title{margin:4px 9px 6px;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ws-muted)}
  html[data-app-surface=staff] body #staff-app .ws-nav-foot{margin:auto 0 0;padding:10px 9px 2px;border-top:1px solid var(--ws-line);display:grid;gap:2px;font-size:.78rem;color:var(--ws-text)}

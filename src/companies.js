@@ -103,8 +103,17 @@ export function bindCompanies(root,data,ctx){
       fields=>api('companies/'+data.company.id+'/transfer-owner','PUT',{memberId:member.id,expectedOwner:data.transfer.ownerMember,currentPassword:fields.get('currentPassword')}));
   });
   root.querySelectorAll('[data-company-section]').forEach(b=>b.onclick=()=>{companyState.section=b.dataset.companySection;render();});
-  root.querySelectorAll('[data-side-toggle]').forEach(b=>b.onclick=()=>{const list=b.closest('.company-side-group').querySelector('nav'),open=list.hidden;list.hidden=!open;b.setAttribute('aria-expanded',String(open));saveSideGroup(data.company.id,b.dataset.sideToggle,open);});
-  root.querySelectorAll('[data-company-settings]').forEach(b=>b.onclick=()=>{const first=companySections(data.capabilities).find(r=>r[3]==='settings');if(!first)return;saveSideGroup(data.company.id,'settings',true);companyState.section=first[0];render();});
+  const groupToggles=root.querySelectorAll('[data-side-toggle]');
+  groupToggles.forEach(button=>button.onclick=()=>{
+    const open=button.getAttribute('aria-expanded')==='true'?null:button.dataset.sideToggle;
+    saveSideGroup(data.company.id,open);
+    groupToggles.forEach(toggle=>{
+      const expanded=toggle.dataset.sideToggle===open;
+      toggle.setAttribute('aria-expanded',String(expanded));
+      toggle.nextElementSibling.inert=!expanded;
+    });
+  });
+  root.querySelectorAll('[data-company-settings]').forEach(b=>b.onclick=()=>{const first=companySections(data.capabilities).find(r=>r[3]==='settings');if(!first)return;companyState.section=first[0];saveSideGroup(data.company.id,'settings');render();});
   const profileForm=row=>{
     const isSuper=data.company?data.capabilities.superAdministrator:data.canCreate;
     const home=row?.countryCode||'SD';
@@ -254,17 +263,32 @@ const sideIcons={clock:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',palett
 const sideIcon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${sideIcons[name]}"/></svg>`;
 // Which sidebar groups a person opened or closed, per company, on this device only.
 const sideKey=cid=>'safeer.staff.side.'+cid;
-function sideGroupsOpen(cid){try{return JSON.parse(localStorage.getItem(sideKey(cid))||'{}')||{};}catch{return {};}}
-function saveSideGroup(cid,key,value){try{const v=sideGroupsOpen(cid);v[key]=value;localStorage.setItem(sideKey(cid),JSON.stringify(v));}catch{}}
+const sidePreferences=new Map();
+function sideGroupPreference(cid){
+  if(!sidePreferences.has(cid)){
+    let saved=null;
+    try{saved=JSON.parse(localStorage.getItem(sideKey(cid)));}catch{/* Use the in-memory preference. */}
+    sidePreferences.set(cid,saved);
+  }
+  return sidePreferences.get(cid);
+}
+function saveSideGroup(cid,open){
+  const preference={section:companyState.section,open};
+  sidePreferences.set(cid,preference);
+  try{localStorage.setItem(sideKey(cid),JSON.stringify(preference));}catch{/* This session still keeps the preference. */}
+}
 export function companySidebar(data,{t,e,language},prefix=''){
   if(!data?.company)return '';
   const sections=companySections(data.capabilities),current=sections.some(([id])=>id===companyState.section)?companyState.section:sections[0][0];
   const item=([id,label,,,icon])=>`<button type="button" data-company-section="${id}" ${current===id?'aria-current="page"':''}>${sideIcon(icon)}<span>${t(label)}</span></button>`;
   // D95: sections in dropdown groups. Each person sees only the sections their access in this company allows; a group with none is left out.
-  const open=sideGroupsOpen(data.company.id),currentGroup=sections.find(r=>r[0]===current)?.[3];
+  const preference=sideGroupPreference(data.company.id),currentGroup=sections.find(r=>r[0]===current)?.[3];
+  const groups=sections.map(r=>r[3]).filter(key=>key!=='main');
+  const open=preference?.section===current&&(preference.open===null||groups.includes(preference.open))
+    ?preference.open:groups.includes(currentGroup)?currentGroup:groups[0];
   const group=(key,label,icon)=>{const rows=sections.filter(r=>r[3]===key);if(!rows.length)return '';if(!label)return `<nav class="staff-nav company-side-nav" aria-label="${t('Company workspace')}">${rows.map(item).join('')}</nav>`;
-   const expanded=key===currentGroup||open[key]!==false&&(key!=='settings'||open[key]===true);
-   return `<div class="company-side-group${key==='settings'?' is-settings':''}" data-side-group="${key}"><button type="button" class="company-side-toggle" data-side-toggle="${key}" aria-expanded="${expanded}" aria-controls="${prefix}side-group-${key}">${sideIcon(icon)}<span>${t(label)}</span><small class="company-side-count">${rows.length}</small>${sideIcon('chevron')}</button><nav class="staff-nav company-side-nav" id="${prefix}side-group-${key}" aria-label="${t(label)}" ${expanded?'':'hidden'}>${rows.map(item).join('')}</nav></div>`;};
+   const expanded=key===open;
+   return `<div class="company-side-group${key==='settings'?' is-settings':''}" data-side-group="${key}"><button type="button" class="company-side-toggle" data-side-toggle="${key}" aria-expanded="${expanded}" aria-controls="${prefix}side-group-${key}">${sideIcon(icon)}<span>${t(label)}</span><small class="company-side-count">${rows.length}</small>${sideIcon('chevron')}</button><div class="company-side-panel" id="${prefix}side-group-${key}" ${expanded?'':'inert'}><div><nav class="staff-nav company-side-nav" aria-label="${t(label)}">${rows.map(item).join('')}</nav></div></div></div>`;};
   const logo=companyLogoUrl(data.company.id,data.branding);
   return `<p class="company-side-name${logo?' has-logo':''}">${logo?`<img src="${logo}" alt="" width="28" height="28">`:''}<span>${e(language==='ar'?data.company.nameAr:data.company.nameEn)}</span></p>${group('main','')}${group('planning','Planning','calendar')}${group('sales','Sales','ticket')}${group('operations','Operations','counter')}${group('settings','Settings','gear')}${data.selectionCount>1||data.canCreate?`<button type="button" class="company-side-back" data-company-back>${sideIcon('back')}<span>${t('All companies')}</span></button>`:''}`;
 }

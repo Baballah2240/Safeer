@@ -30,12 +30,17 @@ try{await identityFixture(async f=>{
  const eager=await evaluate("performance.getEntriesByType('resource').map(entry=>new URL(entry.name).pathname).filter(path=>path.startsWith('/api/v1/companies/')&&['routes','fleet','drivers','trips','public-profile','billing'].includes(path.split('/').at(-1)))");
  assert.deepEqual(eager,[],'Company overview opens without requesting catalogs for other sections.');
  assert.equal(await evaluate('document.querySelector(".ws-nav [data-company-section][aria-current=page]").textContent'),'Overview','Overview opens first and is selected in the sidebar.');
- // D95: Overview first, then dropdown groups; Settings starts closed.
+ // D95: Overview first, then dropdown groups; only one group opens at a time.
  assert.deepEqual(await evaluate('[...document.querySelectorAll(".ws-nav .company-side-nav")].map(n=>[...n.querySelectorAll("button")].map(b=>b.textContent))'),[['Overview'],['Trips','Routes','Drivers','Vehicles'],['Bookings','Transfer payments','Reports'],['Sessions','Station','Luggage','Shipments'],['Company profile','Branches & stations','Public page','Brand & theme','Plan & contract','Company staff','Company roles','Support access','Company audit']]);
- assert.equal(await evaluate('document.querySelector(".ws-nav #ws-side-group-settings").hidden'),true);
- await click('.ws-nav [data-side-toggle=planning]');assert.equal(await evaluate('document.querySelector(".ws-nav #ws-side-group-planning").hidden'),true);
+ assert.equal(await evaluate('document.querySelector(".ws-nav #ws-side-group-settings").inert'),true);
+ await click('.ws-nav [data-side-toggle=planning]');assert.equal(await evaluate('document.querySelector(".ws-nav #ws-side-group-planning").inert'),true);
  await click('.ws-nav [data-side-toggle=planning]');assert.equal(await evaluate('document.querySelector(".ws-nav [data-side-toggle=planning]").getAttribute("aria-expanded")'),'true');
- await click('[data-company-settings]');await until('document.querySelector(".ws-nav [data-company-section=overview][aria-current=page]")&&!document.querySelector(".ws-nav #ws-side-group-settings").hidden');
+ await click('.ws-nav [data-side-toggle=sales]');
+ assert.equal(await evaluate('document.querySelector(".ws-nav #ws-side-group-planning").inert'),true);
+ assert.equal(await evaluate('document.querySelector(".ws-nav #ws-side-group-sales").inert'),false);
+ await until('document.querySelector(".ws-nav #ws-side-group-planning").getBoundingClientRect().height===0');
+ assert.equal(await evaluate('document.querySelectorAll(".ws-nav [data-side-toggle][aria-expanded=true]").length'),1);
+ await click('[data-company-settings]');await until('document.querySelector(".ws-nav [data-company-section=overview][aria-current=page]")&&!document.querySelector(".ws-nav #ws-side-group-settings").inert');
  await click('.ws-nav [data-company-section=operations]');await until('Boolean(document.querySelector(".ops-kpi strong"))');
  assert.equal(await kpi('Departures today'),'3');assert.equal(await kpi('Passengers booked'),'6');assert.equal(await kpi('Boarded'),'0');assert.equal(await kpi('Needs attention'),'1');
  assert.equal(await evaluate('document.querySelectorAll(".ops-table tbody tr").length'),3);
