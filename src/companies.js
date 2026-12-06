@@ -20,24 +20,26 @@ export async function loadCompanies(api){
   if(companyState.id&&!list.items.some(c=>c.id===companyState.id))resetCompanies();
   if(!companyState.id&&list.items.length===1&&!list.canCreate)companyState.id=list.items[0].id;
   if(!companyState.id)return list;
-  const base='companies/'+companyState.id,tripFrom=companyState.tripFrom;
-  const workspace=await api(base);
-  const {routesRead,fleetRead,driversRead,tripsRead,profile,billing}=workspace.capabilities;
-  const [transfer,routeCatalog,fleet,driverCatalog,tripCatalog,publicProfile,billingDetails]=await Promise.all([
-    api(base+'/transfer-settings'),
-    routesRead?api(base+'/routes'):undefined,
-    fleetRead?api(base+'/fleet'):undefined,
-    driversRead?api(base+'/drivers'):undefined,
-    tripsRead?api(base+'/trips'+(tripFrom?'?from='+encodeURIComponent(tripFrom):'')):undefined,
-    profile?api(base+'/public-profile'):undefined,
-    billing?api(base+'/billing'):undefined,
-  ]);
-  Object.assign(workspace,{transfer,routeCatalog,fleet,driverCatalog,tripCatalog,publicProfile,billing:billingDetails});
+  const base='companies/'+companyState.id;
+  const [workspace,transfer]=await Promise.all([api(base),api(base+'/transfer-settings')]);
+  workspace.transfer=transfer;
   workspace.capabilities.transfers=Boolean(transfer.settings||transfer.reviewer);
   // D92: settle the section before the menu is drawn; station staff (no trip access) start on Sessions.
   const cap=workspace.capabilities,sections=companySections(cap);
   if(!sections.some(([id])=>id===companyState.section))companyState.section=cap.stationScreen&&!cap.operations?'sessions':sections[0][0];
   return {...workspace,selectionCount:list.items.length,canCreate:list.canCreate};
+}
+
+const sectionLoads=new WeakMap();
+function sectionResources(data,section){
+  const cap=data.capabilities;
+  const route=['routeCatalog','routes'],fleet=['fleet','fleet'],drivers=['driverCatalog','drivers'];
+  const tripQuery=companyState.tripFrom?'?from='+encodeURIComponent(companyState.tripFrom):'';
+  return ({
+    routes:[route],fleet:[fleet],drivers:[drivers],
+    trips:[['tripCatalog','trips'+tripQuery],...(cap.routesRead?[route]:[]),...(cap.fleetRead?[fleet]:[]),...(cap.driversRead?[drivers]:[])],
+    public:[['publicProfile','public-profile']],billing:[['billing','billing']],
+  })[section]?.filter(([key])=>!Object.hasOwn(data,key))||[];
 }
 
 export function companyView(data,{t,e,language}){
@@ -54,6 +56,11 @@ export function companyView(data,{t,e,language}){
   const approval=approvalTitle?`<aside class="staff-alert company-approval" role="note"><span class="company-approval-copy"><strong>${t(approvalTitle)}</strong><span>${t(cap.superAdministrator?'You have full platform access: open Edit company and set Approval status to Approved.':'Only a Super Administrator (the Safeer owner, with full platform access) can approve a company. Ask them to approve it.')}</span></span>${cap.superAdministrator&&cap.profile?button('data-company-edit class="staff-primary"','Edit company'):''}</aside>`:'';
   const settingsSections=companySections(cap).filter(r=>r[3]==='settings'),settingsButton=settingsSections.length&&!settingsSections.some(r=>r[0]===companyState.section)?`<button type="button" class="secondary company-settings-button" data-company-settings>${sideIcon('gear')}<span>${t('Settings')}</span></button>`:'';
   const title=`<header class="staff-welcome company-head"><div><p class="staff-eyebrow">${t('Company workspace')}</p><h1>${name(c)}</h1>${cap.superAdministrator?'':`<p>${t('Your access is limited to your assigned company and resources.')}</p>`}</div><div class="staff-actions">${badge(c.status)}${settingsButton}${data.selectionCount>1||data.canCreate?button('data-company-back','All companies'):''}</div></header>`+approval;
+  if(sectionResources(data,companyState.section).length){
+    const failed=sectionLoads.get(data)?.get(companyState.section)?.failed;
+    return title+(failed?`<p class="staff-alert bad" role="alert">${t('REQUEST_FAILED')}</p><button type="button" data-company-section-retry>${t('Refresh')}</button>`:
+      `<p class="staff-loading" role="status">${t('Loading…')}</p>`);
+  }
   const branch=id=>data.branches.find(b=>b.id===id),station=id=>data.stations.find(s=>s.id===id);
   const assignment=a=>`${e(t(data.roles.find(r=>r.id===a.roleId)?.displayName||'Company roles'))}${a.branchId?' · '+(branch(a.branchId)?name(branch(a.branchId)):t('branch')):''}${a.stationId?' / '+(station(a.stationId)?name(station(a.stationId)):t('station')):''}`;
   let content='';
@@ -146,12 +153,29 @@ export function bindCompanies(root,data,ctx){
   applyBrand(root,data);
   if(!data.company)return;
   const cid=data.company.id,cap=data.capabilities,path='companies/'+cid;
+  const section=companyState.section,resources=sectionResources(data,section);
+  if(resources.length){
+    let loads=sectionLoads.get(data);
+    if(!loads){loads=new Map();sectionLoads.set(data,loads);}
+    const start=()=>{
+      const load={failed:false};
+      loads.set(section,load);
+      const base='companies/'+data.company.id+'/';
+      load.ready=Promise.all(resources.map(async([key,path])=>[key,await api(base+path)])).then(
+        entries=>Object.assign(data,Object.fromEntries(entries)),()=>{load.failed=true;}
+      ).finally(()=>{if(!load.failed)loads.delete(section);if(ctx.isCurrent()&&companyState.section===section)render();});
+    };
+    const retry=root.querySelector('[data-company-section-retry]');
+    if(retry)retry.onclick=()=>{start();render();};
+    else if(!loads.has(section))start();
+    return;
+  }
   if(companyState.section==='routes')bindRoutes(root,data,ctx);
   if(companyState.section==='fleet')bindFleet(root,data,ctx);
   if(companyState.section==='drivers')bindDrivers(root,data,ctx);
   if(companyState.section==='trips')bindTrips(root,data,{...ctx,setTripFrom:value=>{companyState.tripFrom=value;void refresh();}});
   if(companyState.section==='bookings')bindBookings(root,data,ctx);
-  if(companyState.section==='operations')bindOperations(root,data,{...ctx,openSection:(id,then)=>{companyState.section=id;render();setTimeout(()=>then?.());}});
+  if(companyState.section==='operations')bindOperations(root,data,{...ctx,openSection:async(id,then)=>{companyState.section=id;render();await sectionLoads.get(data)?.get(id)?.ready;if(ctx.isCurrent()&&companyState.section===id)then?.();}});
   if(companyState.section==='luggage')bindLuggage(root,data,ctx);
   if(companyState.section==='shipments')bindShipments(root,data,ctx);
   if(companyState.section==='finance')bindFinance(root,data,ctx);

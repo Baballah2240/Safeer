@@ -27,6 +27,8 @@ try{await identityFixture(async f=>{
  await send('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
  await send('Page.navigate',{url:web.origin+'/staff'});await until('Boolean(document.querySelector("#staff-login"))');await fill('[name=login]','owner@safeer.local');await fill('[name=password]',f.password);await evaluate('document.querySelector("#staff-login").requestSubmit()');await until('Boolean(document.querySelector("[data-tab=companies]"))');
  await open();
+ const eager=await evaluate("performance.getEntriesByType('resource').map(entry=>new URL(entry.name).pathname).filter(path=>path.startsWith('/api/v1/companies/')&&['routes','fleet','drivers','trips','public-profile','billing'].includes(path.split('/').at(-1)))");
+ assert.deepEqual(eager,[],'Company overview opens without requesting catalogs for other sections.');
  assert.equal(await evaluate('document.querySelector(".ws-nav [data-company-section][aria-current=page]").textContent'),'Overview','Overview opens first and is selected in the sidebar.');
  // D95: Overview first, then dropdown groups; Settings starts closed.
  assert.deepEqual(await evaluate('[...document.querySelectorAll(".ws-nav .company-side-nav")].map(n=>[...n.querySelectorAll("button")].map(b=>b.textContent))'),[['Overview'],['Trips','Routes','Drivers','Vehicles'],['Bookings','Transfer payments','Reports'],['Sessions','Station','Luggage','Shipments'],['Company profile','Branches & stations','Public page','Brand & theme','Plan & contract','Company staff','Company roles','Support access','Company audit']]);
