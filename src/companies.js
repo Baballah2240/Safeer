@@ -20,15 +20,20 @@ export async function loadCompanies(api){
   if(companyState.id&&!list.items.some(c=>c.id===companyState.id))resetCompanies();
   if(!companyState.id&&list.items.length===1&&!list.canCreate)companyState.id=list.items[0].id;
   if(!companyState.id)return list;
-  const workspace=await api('companies/'+companyState.id);
-  workspace.transfer=await api('companies/'+companyState.id+'/transfer-settings');
-  workspace.capabilities.transfers=Boolean(workspace.transfer.settings||workspace.transfer.reviewer);
-  if(workspace.capabilities.routesRead)workspace.routeCatalog=await api('companies/'+companyState.id+'/routes');
-  if(workspace.capabilities.fleetRead)workspace.fleet=await api('companies/'+companyState.id+'/fleet');
-  if(workspace.capabilities.driversRead)workspace.driverCatalog=await api('companies/'+companyState.id+'/drivers');
-  if(workspace.capabilities.tripsRead)workspace.tripCatalog=await api('companies/'+companyState.id+'/trips'+(companyState.tripFrom?'?from='+encodeURIComponent(companyState.tripFrom):''));
-  if(workspace.capabilities.profile)workspace.publicProfile=await api('companies/'+companyState.id+'/public-profile');
-  if(workspace.capabilities.billing)workspace.billing=await api('companies/'+companyState.id+'/billing');
+  const base='companies/'+companyState.id,tripFrom=companyState.tripFrom;
+  const workspace=await api(base);
+  const {routesRead,fleetRead,driversRead,tripsRead,profile,billing}=workspace.capabilities;
+  const [transfer,routeCatalog,fleet,driverCatalog,tripCatalog,publicProfile,billingDetails]=await Promise.all([
+    api(base+'/transfer-settings'),
+    routesRead?api(base+'/routes'):undefined,
+    fleetRead?api(base+'/fleet'):undefined,
+    driversRead?api(base+'/drivers'):undefined,
+    tripsRead?api(base+'/trips'+(tripFrom?'?from='+encodeURIComponent(tripFrom):'')):undefined,
+    profile?api(base+'/public-profile'):undefined,
+    billing?api(base+'/billing'):undefined,
+  ]);
+  Object.assign(workspace,{transfer,routeCatalog,fleet,driverCatalog,tripCatalog,publicProfile,billing:billingDetails});
+  workspace.capabilities.transfers=Boolean(transfer.settings||transfer.reviewer);
   // D92: settle the section before the menu is drawn; station staff (no trip access) start on Sessions.
   const cap=workspace.capabilities,sections=companySections(cap);
   if(!sections.some(([id])=>id===companyState.section))companyState.section=cap.stationScreen&&!cap.operations?'sessions':sections[0][0];
