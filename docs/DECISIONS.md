@@ -495,3 +495,7 @@ The integration suite runs four domestic Sudan departures and four Sudan-to-Egyp
 ## 2026-12-05 - Company transfer destination and review
 
 The owner authorizes companies to choose passenger cash and direct bank transfer options, publish verified receiving details and a QR image, and delegate private proof review to chosen company staff. Rejection includes a customer-visible reason. Preserve hosted migration history and reuse the existing Bankak proof and payment ledger.
+
+## Transfer proof preview
+
+The owner requests private image previews in Transfer payments, full-size image or PDF opening, a download action, and rejection reasons on the booked reservation. Preserve existing reviewer permissions and approval workflow.

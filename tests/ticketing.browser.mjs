@@ -102,10 +102,18 @@ await new Promise(r=>setTimeout(r,700));await shot('notification-card'); assert.
  await click('[data-tab=companies]');await until(`Boolean(document.querySelector('[data-company-open="${cid}"]'))`);
  await click(`[data-company-open="${cid}"]`);await until('Boolean(document.querySelector("[data-company-section=transfers]"))');
  await click('[data-company-section=transfers]');await until('Boolean(document.querySelector("[data-transfer-reject]"))');
+ assert.ok(await evaluate('[...document.querySelectorAll("[data-transfer-queue] a")].some(link=>link.target==="_blank"&&link.search==="?preview=1")'));
  await click('[data-transfer-reject]');await fill('#staff-dialog [name=reason]','Fictional account mismatch');await submit();
  await until('!document.querySelector("#staff-dialog").open');
  await send('Page.navigate',{url:`${web.origin}/hold/${receiptHold.reference}?lang=ar`});
  await until('document.querySelector("#market-offline-payment")?.textContent.includes("Fictional account mismatch")');
  assert.deepEqual(await evaluate('window.__errors'),[]);
+ need(await f.client().request('public/holds/'+receiptHold.reference+'/payment-choice','POST',{key:receiptKey,method:'bank_transfer',reference:'BROWSER-BK-02',proof:qr,destinationRevision:1}));
+ await send('Page.navigate',{url:web.origin+'/staff?lang=en'});
+ await until('Boolean(document.querySelector("[data-tab=companies]"))');
+ await click('[data-tab=companies]');await until(`Boolean(document.querySelector('[data-company-open="${cid}"]'))`);
+ await click(`[data-company-open="${cid}"]`);await until('Boolean(document.querySelector("[data-company-section=transfers]"))');
+ await click('[data-company-section=transfers]');await until('document.querySelector(".transfer-proof-preview img")?.naturalWidth>0');
+ assert.ok(await evaluate('document.querySelector(".transfer-proof-preview").target==="_blank"&&Boolean(document.querySelector("[data-transfer-queue] a[download]"))'));
  console.log(`Section 10 ${built?'built':'source'} browser passed: counters, payment methods, sessions, payment, original and copy printing, refund, walk-in sale with a lost seat and a lost reply, session close with a difference, 32 bilingual/theme/layout combinations and no browser or security-policy errors.`);
 },{webOrigin:web.origin});}finally{await browser?.close();await web.close();}

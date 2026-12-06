@@ -195,13 +195,13 @@ function offlinePayment(b){
  if(!bookingKey||!b.paymentChoice)return '';
  if(b.status==='confirmed'&&b.paymentChoice.receipt)
   return `<p><strong>${transferText(language,'Receipt number')}</strong> <bdi>${e(b.paymentChoice.receipt)}</bdi></p>`;
- if(b.status!=='held')return '';
  const {bankak,cash,status,destination,rejectionReason}=b.paymentChoice;
  const tr=label=>transferText(language,label);
- if(!cash&&!bankak)return '';
+ const rejected=status==='rejected'?`<p class="market-error" role="status"><strong>${tr('Transfer proof rejected')}</strong> <bdi>${e(rejectionReason||'')}</bdi></p>`:'';
+ if(b.status!=='held'||(!cash&&!bankak))return rejected;
  if(status==='submitted'||status==='approved')return `<p class="market-small" role="status">${tr(status==='approved'?'Transfer proof approved.':'Transfer proof received. Staff will check your payment.')}</p>`;
  return `<form id="market-offline-payment" class="market-offline-payment"><h2 class="market-subhead">${t('Payment method')}</h2>
-  ${status==='rejected'?`<p class="market-error">${tr('Transfer proof rejected. You can send another file.')} <bdi>${e(rejectionReason||'')}</bdi></p>`:''}
+  ${rejected}
   <label>${t('Payment method')}<select name="method">${cash?`<option value="cash">${t('Cash at the box office')}</option>`:''}${bankak?`<option value="bank_transfer">${tr('Bank transfer')}</option>`:''}</select></label>
   <p data-cash-help ${cash?'':'hidden'}>${t('Take your booking reference to the company ticket window and pay in cash before the hold expires.')}</p>
   <fieldset data-bankak-fields ${cash?'hidden disabled':''}>${transferDestination(destination,language,e)}<label>${t('Transaction serial number')}<input name="reference" dir="ltr" maxlength="100" required></label>

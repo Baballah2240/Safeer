@@ -302,6 +302,12 @@ test('passenger transfer instructions are owner-only, and delegated proof review
  ok(await guest.request(bankPath,'POST',proof));
  const bid=await bookingId(f,bank.reference),receipt=s.base+'/bookings/'+bid+'/passenger-proof';
  assert.equal((await guest.request(receipt)).status,401);
+ assert.equal((await guest.request(receipt+'?preview=1')).status,401);
+ const preview=await clerk.c.request(receipt+'?preview=1');
+ assert.equal(preview.status,200);
+ assert.equal(preview.headers.get('content-type'),'application/pdf');
+ assert.equal(preview.headers.get('content-disposition'),'inline');
+ assert.match(preview.headers.get('cache-control'),/no-store/);
  assert.match((await clerk.c.request(receipt)).headers.get('content-disposition'),/attachment/);
  assert.equal((await f.admin.request(settings,'PUT',{...instructions,revision:1,cash:false,account:'DEMO-02',qr:null,keepQr:true})).error.code,'REPLACE_TRANSFER_QR');
  const [pending]=ok(await clerk.c.request(s.base+'/transfer-queue'),200);

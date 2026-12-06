@@ -3,6 +3,9 @@ import {intlLocale} from './locales/index.js';
 
 const ar={
  'Receipt number':'رقم الإيصال',
+ 'Open full proof':'افتح الإثبات بالحجم الكامل',
+ 'Open PDF proof':'افتح إثبات الدفع PDF',
+ 'Transfer proof rejected':'رُفض إثبات التحويل',
  'Transfer proof received. Staff will check your payment.':'استُلم إثبات التحويل. سيتحقق الموظفون من الدفع.',
  'Transfer proof approved.':'تمت الموافقة على إثبات التحويل.',
  'Transfer proof rejected. You can send another file.':'رُفض إثبات التحويل. يمكنك إرسال ملف آخر.',
@@ -78,11 +81,17 @@ export function bindTransfer(root,data,ctx){
  const load=async after=>{
   try{
    const rows=await api(base+'/transfer-queue'+(after?'?after='+encodeURIComponent(after):''));
+   const proofUrl=row=>'/api/v1/'+base+'/bookings/'+encodeURIComponent(row.id)+'/passenger-proof';
    queue.innerHTML=`<div class="staff-grid">${rows.map(row=>`<article class="staff-record">
     <h3><bdi>${e(row.reference)}</bdi></h3><p><bdi>${e(moneyFormat(row.amountMinor,row.currency,intlLocale(language)))}</bdi></p>
     <p>${tr('Transfer reference')} <bdi>${e(row.transferReference)}</bdi></p>${transferDestination(row,language,e)}
     ${row.destinationChanged?`<p role="status">${tr('The company changed its receiving instructions. Verify the saved destination.')}</p>`:''}
-    <div class="staff-actions"><a href="/api/v1/${base}/bookings/${e(row.id)}/passenger-proof" download>${tr('Download proof')}</a>
+    ${['image/jpeg','image/png','image/webp'].includes(row.proofType)?`<a class="transfer-proof-preview" href="${e(proofUrl(row))}?preview=1" target="_blank" rel="noopener noreferrer">
+      <img loading="lazy" width="240" height="150" alt="${tr('Open full proof')}" src="${e(proofUrl(row))}?preview=1">
+    </a>`:''}
+    <div class="staff-actions">
+    ${row.proofType==='application/pdf'?`<a href="${e(proofUrl(row))}?preview=1" target="_blank" rel="noopener noreferrer">${tr('Open PDF proof')}</a>`:''}
+    <a href="${e(proofUrl(row))}" download>${tr('Download proof')}</a>
     ${row.canApprove?`<button data-transfer-approve="${e(row.id)}" type="button">${tr('Approve transfer')}</button>`:''}
     <button data-transfer-reject="${e(row.id)}" type="button">${tr('Reject transfer')}</button></div></article>`).join('')||`<p>${tr('No proofs awaiting review.')}</p>`}</div>
     ${rows.length===50?`<button data-transfer-next type="button">${tr('Next page')}</button>`:''}`;
@@ -97,6 +106,7 @@ export function bindTransfer(root,data,ctx){
    queue.querySelectorAll('[data-transfer-reject]').forEach(button=>button.onclick=()=>review(button.dataset.transferReject,false));
    const next=queue.querySelector('[data-transfer-next]');if(next)next.onclick=()=>load(rows.at(-1).id);
   }catch{
+   const proofUrl=row=>'/api/v1/'+base+'/bookings/'+encodeURIComponent(row.id)+'/passenger-proof';
    queue.innerHTML=`<p role="alert">${tr('Could not load transfer proofs.')}</p><button type="button">${tr('Retry')}</button>`;
    queue.querySelector('button').onclick=()=>load(after);
   }

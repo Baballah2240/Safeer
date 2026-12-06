@@ -269,9 +269,13 @@ class TicketingController {
  @Post('counter/sessions/:sid/close') close(@Req() req:Request,@Param('id') id:string,@Param('sid') sid:string,@Body() data:unknown){return this.ticketing.closeSession(token(req),id,sid,data).then(reply);}
  @Post('counter/sales') sale(@Req() req:Request,@Param('id') id:string,@Body() data:unknown){return this.ticketing.sale(token(req),id,data).then(reply);}
  @Post('bookings/:bid/pay') pay(@Req() req:Request,@Param('id') id:string,@Param('bid') bid:string,@Body() data:unknown){return this.ticketing.pay(token(req),id,bid,data).then(reply);}
- @Get('bookings/:bid/passenger-proof') async passengerProof(@Req() req:Request,@Param('id') id:string,@Param('bid') bid:string,@Res() res:Response){
+ @Get('bookings/:bid/passenger-proof') async passengerProof(@Req() req:Request,@Param('id') id:string,@Param('bid') bid:string,@Query('preview') preview:unknown,@Res() res:Response){
   const proof=await this.ticketing.passengerProof(token(req),id,bid);
   const suffix=proof.type==='application/pdf'?'pdf':proof.type.split('/')[1];
+  if(preview==='1'&&['image/jpeg','image/png','image/webp','application/pdf'].includes(proof.type)){
+   res.setHeader('Content-Disposition','inline');
+   return file(res,proof.type,proof.data);
+  }
   file(res,'application/octet-stream',proof.data,{name:'safeer-transfer-proof.'+suffix});
  }
  @Post('bookings/:bid/passenger-proof') review(@Req() req:Request,@Param('id') id:string,@Param('bid') bid:string,@Body() data:unknown){return this.ticketing.reviewTransfer(token(req),id,bid,data).then(reply);}
