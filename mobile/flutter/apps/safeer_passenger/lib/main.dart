@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:safeer_core/safeer_core.dart';
 
@@ -17,7 +18,15 @@ Future<void> main() async {
   await crashes.start(app: 'passenger');
   settings.crashReports = crashes;
   // D126: offered inside the app when the website publishes a newer version (release builds only).
-  if (!config.demo) settings.updater = AppUpdater(flavor: 'booking', versionCode: passengerVersionCode, origin: config.origin);
+  if (!config.demo &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      !const bool.fromEnvironment('SAFEER_STORE')) {
+    settings.updater = AppUpdater(
+      flavor: 'booking',
+      versionCode: passengerVersionCode,
+      origin: config.origin,
+    );
+  }
   final trips = TripStore(store);
   final PassengerRepository repository;
   if (config.demo) {
@@ -27,5 +36,12 @@ Future<void> main() async {
   } else {
     repository = LivePassengerRepository(SafeerApi(origin: config.origin));
   }
-  runApp(PassengerApp(repository: repository, trips: trips, settings: settings, config: config));
+  runApp(
+    PassengerApp(
+      repository: repository,
+      trips: trips,
+      settings: settings,
+      config: config,
+    ),
+  );
 }

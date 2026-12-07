@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 // D74: release builds keep the existing application ID and the private Safeer upload key, so a
@@ -20,7 +21,13 @@ if (file("google-services.json").exists()) {
     tasks.configureEach { if (name.contains("Debug") && name.contains("GoogleServices")) enabled = false }
 }
 
+// Flutter passes Dart defines to Gradle as comma-separated Base64 strings.
+val storeRelease = providers.gradleProperty("dart-defines").orNull
+    ?.split(',')
+    ?.contains(Base64.getEncoder().encodeToString("SAFEER_STORE=true".toByteArray())) == true
+
 android {
+    if (!storeRelease) sourceSets.getByName("release").manifest.srcFile("src/direct/AndroidManifest.xml")
     namespace = "sd.safeer.passenger"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion

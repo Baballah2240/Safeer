@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:safeer_core/safeer_core.dart';
 
@@ -19,10 +20,28 @@ Future<void> main() async {
   await crashes.start(app: 'driver');
   settings.crashReports = crashes;
   // D126: offered inside the app when the website publishes a newer version (release builds only).
-  if (!config.demo) settings.updater = AppUpdater(flavor: 'driver', versionCode: driverVersionCode, origin: config.origin);
-  final DriverRepository repository = config.demo ? DemoDriverRepository() : LiveDriverRepository(SafeerApi(origin: config.origin));
-  final session = DriverSession(repository: repository, pending: PendingScans(store), lock: settings.lock, vault: SecureDeviceStore(), journeyStore: SecureDeviceStore(),
-    location: repository is LiveDriverRepository ? TripLocation(repository) : null);
+  if (!config.demo &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      !const bool.fromEnvironment('SAFEER_STORE')) {
+    settings.updater = AppUpdater(
+      flavor: 'driver',
+      versionCode: driverVersionCode,
+      origin: config.origin,
+    );
+  }
+  final DriverRepository repository = config.demo
+      ? DemoDriverRepository()
+      : LiveDriverRepository(SafeerApi(origin: config.origin));
+  final session = DriverSession(
+    repository: repository,
+    pending: PendingScans(store),
+    lock: settings.lock,
+    vault: SecureDeviceStore(),
+    journeyStore: SecureDeviceStore(),
+    location: repository is LiveDriverRepository
+        ? TripLocation(repository)
+        : null,
+  );
   await session.load();
   runApp(DriverApp(session: session, settings: settings, config: config));
 }

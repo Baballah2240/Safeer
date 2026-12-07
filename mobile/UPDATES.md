@@ -467,3 +467,7 @@ Validation: 28 unit tests, build/docs checks, 32 delayed-request shimmer layouts
 ## 0.28.3 (28003) - Passenger transfer options
 
 Passenger checkout shows the company’s cash and bank options, receiving account and QR when available. Android’s system file picker accepts a supported receipt image or PDF. Open Payment methods from the confirmation page or a held booking in My Trips to send proof or refresh its review status. Driver shares the release version.
+
+## Store preparation
+
+Both apps have Play bundle build support and iOS project sources. Passenger iOS uses the system proof picker. Driver iOS location sharing uses foreground permissions. See [store submission preparation](STORE_SUBMISSION.md).

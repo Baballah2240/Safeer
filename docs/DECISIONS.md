@@ -503,3 +503,7 @@ The owner requests private image previews in Transfer payments, full-size image 
 ## Company sidebar accordion
 
 Company navigation groups keep a single disclosure open. Opening another group closes the previous one, and clicking the same group closes it. Desktop and mobile navigation share the preference per company. Collapsed links are removed from keyboard navigation, and reduced-motion settings disable the transition.
+
+## Store submission preparation
+
+Prepare Play bundles and iOS project sources for Passenger and Driver. Preserve direct Android distribution as a separate build. Developer verification, Mac signing and device acceptance precede store submission.

@@ -21,13 +21,17 @@ class TripLocation extends ChangeNotifier {
   bool sharing(String tripId) => _trip?.id == tripId;
 
   Future<bool> start(DriverTrip trip, {required bool arabic}) async {
-    if (_starting || defaultTargetPlatform != TargetPlatform.android) {
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
+    if (_starting || (!android && !ios)) {
       return false;
     }
     _starting = true;
     final generation = ++_generation;
     try {
-      if (await _platform.invokeMethod<bool>('notificationPermission') != true) {
+      if (android &&
+          await _platform.invokeMethod<bool>('notificationPermission') !=
+              true) {
         return false;
       }
       if (!await Geolocator.isLocationServiceEnabled()) return false;
@@ -45,18 +49,25 @@ class TripLocation extends ChangeNotifier {
       _trip = trip;
       _positions =
           Geolocator.getPositionStream(
-            locationSettings: AndroidSettings(
-              accuracy: LocationAccuracy.high,
-              intervalDuration: const Duration(seconds: 15),
-              foregroundNotificationConfig: ForegroundNotificationConfig(
-                notificationTitle: arabic
-                    ? 'مشاركة موقع الحافلة'
-                    : 'Sharing bus location',
-                notificationText: arabic
-                    ? 'يرى مالك الشركة الموقع أثناء هذه الرحلة'
-                    : 'Your company owner can see the bus location during this trip',
-              ),
-            ),
+            locationSettings: android
+                ? AndroidSettings(
+                    accuracy: LocationAccuracy.high,
+                    intervalDuration: const Duration(seconds: 15),
+                    foregroundNotificationConfig: ForegroundNotificationConfig(
+                      notificationTitle: arabic
+                          ? 'مشاركة موقع الحافلة'
+                          : 'Sharing bus location',
+                      notificationText: arabic
+                          ? 'يرى مالك الشركة الموقع أثناء هذه الرحلة'
+                          : 'Your company owner can see the bus location during this trip',
+                    ),
+                  )
+                : AppleSettings(
+                    accuracy: LocationAccuracy.high,
+                    activityType: ActivityType.automotiveNavigation,
+                    distanceFilter: 25,
+                    allowBackgroundLocationUpdates: false,
+                  ),
           ).listen(
             (position) {
               _latest = position;
