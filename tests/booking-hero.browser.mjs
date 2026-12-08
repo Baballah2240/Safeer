@@ -43,6 +43,22 @@ try{
     assert.ok(m.nav.bottom<=m.art.top,label+' navigation sits in the header, above the photo');
     assert.ok(m.dir==='rtl'?m.nav.right<m.brand.left:m.nav.left>m.brand.right,label+' navigation clear of the wordmark');
    }else assert.ok(m.find.bottom<=m.nav.top,label+' the bottom bar never covers the search button '+JSON.stringify({find:m.find,nav:m.nav,form:m.form,art:m.art}));
+   if(theme==='light'){
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".market-hero")).opacity'),'1');
+    const contrast=await evaluate(`(()=>{
+     const luminance=color=>color.match(/[0-9.]+/g).slice(0,3).map(Number).map(channel=>{
+      const s=channel/255;return s<=.04045?s/12.92:((s+.055)/1.055)**2.4;
+     }).reduce((sum,channel,i)=>sum+channel*[.2126,.7152,.0722][i],0);
+     const ratio=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+     const style=selector=>getComputedStyle(document.querySelector(selector));
+     const field=style('.market-field'),button=style('#market-submit'),link=style('.passenger-bottom-nav a:not([aria-current])');
+     const nav=style('.passenger-bottom-nav'),bar=style('.market-bar'),parcel=style('.market-parcel-primary');
+     return [ratio(style('.market-field-label').color,field.backgroundColor),
+      ratio(field.borderTopColor,field.backgroundColor),ratio(button.color,button.backgroundColor),
+      ratio(link.color,innerWidth>=1024?bar.backgroundColor:nav.backgroundColor),ratio(parcel.color,parcel.backgroundColor)];
+    })()`);
+    assert.ok(contrast[0]>=4.5&&contrast[1]>=3&&contrast[2]>=4.5&&contrast[3]>=4.5&&contrast[4]>=4.5,label+' visible labels, fields, action and navigation '+contrast);
+   }
    assert.deepEqual(m.errors,[],label);
    if([1677,1440,390,320].includes(width))writeFileSync(join(shots,`${theme}-${lang}-${width}.png`),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
    checked++;

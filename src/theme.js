@@ -175,7 +175,10 @@ function revealView(){
   const key=location.pathname+location.search+'|'+(heading?.textContent||'')+'|'+(document.querySelector('[aria-current=page]')?.textContent||'');
   if(key===viewKey)return;viewKey=key;
   if(calm()||!document.body.animate)return;
-  [...document.querySelectorAll(tiles)].filter(node=>node.getBoundingClientRect().top<innerHeight&&!node.querySelector('.market-seats,.trip-seat-map,.seat-map,.bus')).slice(0,24).forEach((node,i)=>{
+  const lightBooking=document.documentElement.matches('[data-app-surface=booking][data-theme=light]');
+  [...document.querySelectorAll(tiles)].filter(node=>node.getBoundingClientRect().top<innerHeight
+    &&!(lightBooking&&node.closest('.market-hero'))
+    &&!node.querySelector('.market-seats,.trip-seat-map,.seat-map,.bus')).slice(0,24).forEach((node,i)=>{
     node.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:460,delay:Math.min(i*38,420),easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
   });
 }

@@ -515,3 +515,7 @@ A Super Administrator can open or close a supported country for new cities and e
 ## Public landing and Passenger downloads (2026-12-08)
 
 The landing page prioritizes trip booking and My Trips and explains company-specific transfer review. Booking and trip search provide a Passenger Android download using the shared release metadata. Publish Passenger 0.28.3 only, as approved by the owner.
+
+## Booking light-mode contrast (2026-12-08)
+
+Booking uses clearer solid cards and field outlines in light mode. Header links, keyboard focus and seat availability remain distinct against the cream surface.
