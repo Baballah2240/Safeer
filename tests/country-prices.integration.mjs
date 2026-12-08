@@ -30,7 +30,9 @@ test('country prices: super administrator only, served countries, versioned, off
  assert.equal((await f.admin.request('platform/countries/AE/companies')).error.code,'INVALID_COUNTRY');
  // Company staff never see Safeer's price list, even with every company permission.
  const all=(await f.migration.query("SELECT code FROM safeer.permissions WHERE code LIKE 'company.%'")).rows.map(x=>x.code);
- const {c:manager}=await staff(f,s,all);
+ const {c:manager,pass}=await staff(f,s,all);
+ assert.equal((await manager.request('platform/countries/SD','PUT',{cityCreationOpen:false,notes:'',version:1,currentPassword:pass})).status,403);
+ await assert.rejects(f.api.db.pool.query("SELECT safeer.country_catalog_save('SD',false,'',1)"),{code:'42501'});
  assert.equal((await manager.request('platform/country-prices')).status,403);assert.equal((await manager.request('platform/countries')).status,403);assert.equal((await manager.request('platform/countries/SD/companies')).status,403);
  assert.equal((await manager.request('platform/country-prices/SD','PUT',{monthlyFeeMinor:'1',commissionBps:1,currency:'SDG',version:2,currentPassword:'x'})).status>=400,true);
  b=ok(await manager.request(s.base+'/billing'),200);assert.equal(b.countryPrice,null);

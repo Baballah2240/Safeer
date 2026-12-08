@@ -139,6 +139,7 @@ function bind(){
    openProfile:()=>{tab='account';cursor=null;message='';void refresh();},
    logout});
 
+  root.querySelector('[data-company-country]')?.addEventListener('click',event=>{countryState.code=event.currentTarget.dataset.companyCountry;tab='countries';cursor=null;void refresh();});
   if(tab==='companies'&&data&&!loading&&me){const workspace=data;bindCompanies(root,workspace,{api,refresh,render,isCurrent:()=>tab==='companies'&&data===workspace&&!loading,openForm,input,currentPassword,dialog,t,e,language,me,openNotifications:()=>alerts.openPanel(),openProfile:()=>{tab='account';cursor=null;message='';void refresh();}});}
   if(tab==='cities'&&data&&!loading&&me)bindCities(root,data,{api,openForm,input,currentPassword,t,e,language});
   const filter=()=>{const query=(root.querySelector('#staff-search')?.value||'').trim().toLocaleLowerCase(language),scope=root.querySelector('#staff-scope')?.value||'all';const rows=[...root.querySelectorAll('[data-search]')];for(const row of rows)row.hidden=!(row.dataset.search.toLocaleLowerCase(language).includes(query)&&(scope==='all'||row.dataset.scope===scope));const count=root.querySelector('.staff-result-count');if(count)count.textContent=rows.filter(row=>!row.hidden).length+' / '+rows.length+' '+t('shown');};

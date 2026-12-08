@@ -15288,6 +15288,67 @@
         ]
       }
     },
+    "/api/v1/platform/countries/{code}": {
+      "put": {
+        "summary": "Update country city-creation status and internal notes (Super Administrator)",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "cityCreationOpen",
+                  "notes",
+                  "version",
+                  "currentPassword"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "cityCreationOpen": {
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "currentPassword": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Country updated"
+          },
+          "403": {
+            "description": "Super Administrator authorization and current password required"
+          },
+          "409": {
+            "description": "Country settings changed since they were loaded"
+          }
+        }
+      }
+    },
     "/api/v1/platform/countries/{code}/companies": {
       "get": {
         "operationId": "platformCountryCompanies",

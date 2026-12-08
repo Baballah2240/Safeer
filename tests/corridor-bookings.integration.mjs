@@ -10,9 +10,16 @@ test('domestic and Sudan to Egypt departures sell and settle independently under
  const s=await setup(f,'corridor-load');
  const {id, ...profile}=ok(await f.admin.request(s.base),200).company;
  ok(await f.admin.request(s.base,'PATCH',{...profile,operatingCountries:['EG'],...s.pw}),200);
+ const proofCity={code:'CLOSED_CITY',nameEn:'Fictional City',nameAr:'Fictional City',countryCode:'EG',active:true,...s.pw};
+ assert.equal((await f.admin.request('cities','POST',proofCity)).error.code,'COUNTRY_CLOSED');
+ assert.equal((await f.client().request('platform/countries/EG','PUT',{cityCreationOpen:true,notes:'',version:1,...s.pw})).status,401);
+ ok(await f.admin.request('platform/countries/EG','PUT',{cityCreationOpen:true,notes:'',version:1,...s.pw}),200);
  const egypt=ok(await f.admin.request('cities','POST',{
   code:'CORRIDOR_EG',nameEn:'Egypt test destination',nameAr:'Egypt test destination',countryCode:'EG',active:true,...s.pw,
  })).id;
+ ok(await f.admin.request('platform/countries/EG','PUT',{cityCreationOpen:false,notes:'Closed for new catalog entries',version:2,...s.pw}),200);
+ assert.equal((await f.admin.request('cities','POST',proofCity)).error.code,'COUNTRY_CLOSED');
+ assert.equal((await f.admin.request('platform/countries/EG','PUT',{cityCreationOpen:true,notes:'',version:2,...s.pw})).error.code,'STALE_VERSION');
  const internationalRoute=ok(await f.admin.request(s.base+'/routes','POST',{
   code:'CROSS',nameEn:'Sudan to Egypt test',nameAr:'Sudan to Egypt test',active:true,
   stops:[{cityId:s.cities[0]},{cityId:egypt}],...s.pw,

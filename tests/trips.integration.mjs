@@ -29,6 +29,7 @@ const assign=(f,s,id,version,busId,driverId,reason)=>f.admin.request(`${s.path}/
 
 test('a connecting journey appears under its final destination and blocks partial sales',async()=>identityFixture(async f=>{
  const s=await setup(f,'connect'),publicClient=f.client();
+ ok(await f.admin.request('platform/countries/EG','PUT',{cityCreationOpen:true,notes:'',version:1,...s.pw}),200);
  const egypt=ok(await f.admin.request('cities','POST',{code:'CONNECT_EG',nameEn:'Egypt Stop',nameAr:'Egypt Stop',countryCode:'EG',active:true,...s.pw})).id;
  const onwardBody={code:'ONWARD',nameEn:'Onward Route',nameAr:'Onward Route',active:true,stops:[{cityId:s.cities[2]},{cityId:egypt}],...s.pw};
  assert.equal((await f.admin.request(s.base+'/routes','POST',onwardBody)).error.code,'COUNTRY_ACCESS_DENIED');

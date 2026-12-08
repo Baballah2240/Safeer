@@ -55,7 +55,8 @@ export function companyView(data,{t,e,language}){
   const approvalTitle={pending:'This company is waiting for approval. Its trips cannot be published until it is approved.',suspended:'This company is suspended. Its trips cannot be published or booked.',archived:'This company is archived. Its trips cannot be published or booked.'}[c.status];
   const approval=approvalTitle?`<aside class="staff-alert company-approval" role="note"><span class="company-approval-copy"><strong>${t(approvalTitle)}</strong><span>${t(cap.superAdministrator?'You have full platform access: open Edit company and set Approval status to Approved.':'Only a Super Administrator (the Safeer owner, with full platform access) can approve a company. Ask them to approve it.')}</span></span>${cap.superAdministrator&&cap.profile?button('data-company-edit class="staff-primary"','Edit company'):''}</aside>`:'';
   const settingsSections=companySections(cap).filter(r=>r[3]==='settings'),settingsButton=settingsSections.length&&!settingsSections.some(r=>r[0]===companyState.section)?`<button type="button" class="secondary company-settings-button" data-company-settings>${sideIcon('gear')}<span>${t('Settings')}</span></button>`:'';
-  const title=`<header class="staff-welcome company-head"><div><p class="staff-eyebrow">${t('Company workspace')}</p><h1>${name(c)}</h1>${cap.superAdministrator?'':`<p>${t('Your access is limited to your assigned company and resources.')}</p>`}</div><div class="staff-actions">${badge(c.status)}${settingsButton}${data.selectionCount>1||data.canCreate?button('data-company-back','All companies'):''}</div></header>`+approval;
+  const countryButton=cap.superAdministrator?`<button type="button" data-company-country="${e(c.countryCode)}">${t('View country')}</button>`:'';
+  const title=`<header class="staff-welcome company-head"><div><p class="staff-eyebrow">${t('Company workspace')}</p><h1>${name(c)}</h1>${cap.superAdministrator?'':`<p>${t('Your access is limited to your assigned company and resources.')}</p>`}</div><div class="staff-actions">${badge(c.status)}${countryButton}${settingsButton}${data.selectionCount>1||data.canCreate?button('data-company-back','All companies'):''}</div></header>`+approval;
   if(sectionResources(data,companyState.section).length){
     const failed=sectionLoads.get(data)?.get(companyState.section)?.failed;
     return title+(failed?`<p class="staff-alert bad" role="alert">${t('REQUEST_FAILED')}</p><button type="button" data-company-section-retry>${t('Refresh')}</button>`:
@@ -72,7 +73,7 @@ export function companyView(data,{t,e,language}){
   if(companyState.section==='drivers')content=driversView(data,{t,e,language});
   if(companyState.section==='trips')content=tripsView(data,{t,e,language});
   if(companyState.section==='bookings')content=bookingsView(data,{t,e,language});
-  if(companyState.section==='operations')return content=operationsView(data,{t,e,language}),`<p class="ops-company"><span>${name(c)}</span>${badge(c.status)}${settingsButton}${data.selectionCount>1||data.canCreate?button('data-company-back class="secondary"','All companies'):''}</p>`+approval+content;
+  if(companyState.section==='operations')return content=operationsView(data,{t,e,language}),`<p class="ops-company"><span>${name(c)}</span>${badge(c.status)}${countryButton}${settingsButton}${data.selectionCount>1||data.canCreate?button('data-company-back class="secondary"','All companies'):''}</p>`+approval+content;
   if(companyState.section==='luggage')content=luggageView(data,{t,e,language});
   if(companyState.section==='shipments')content=shipmentsView(data,{t,e,language});
   if(companyState.section==='finance')content=financeView(data,{t,e,language});

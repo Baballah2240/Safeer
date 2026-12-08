@@ -28,7 +28,13 @@ export class RouteService {
   const {rows}=await c.query(manage?'SELECT safeer.route_manage($1) AS ok':"SELECT safeer.company_can($1,'company.routes.read') AS ok",[cid]);
   if(!rows[0].ok)fail('FORBIDDEN',403);
  }
- async cities(token:string){return this.run(token,async(c,p)=>({items:(await c.query(`SELECT ${cityFields} FROM safeer.cities ORDER BY name_en,id`)).rows,canManage:p.superAdministrator}));}
+ async cities(token:string){return this.run(token,async(c,p)=>{
+  const {rows:items}=await c.query(`SELECT ${cityFields} FROM safeer.cities ORDER BY name_en,id`);
+  const controls=p.superAdministrator
+   ? (await c.query('SELECT safeer.country_catalog_read() AS row')).rows[0].row as {countryCode:string;cityCreationOpen:boolean}[]
+   : [];
+  return {items,canManage:p.superAdministrator,countries:controls.map(({countryCode,cityCreationOpen})=>({countryCode,cityCreationOpen}))};
+ });}
  async city(token:string,id:string|undefined,input:unknown){
   if(id)uuid(id);const data=body(input,['code','nameEn','nameAr','countryCode','active','currentPassword',...(id?['version','photoVersion']:[])]);
   const values=[code(data.code),text(data.nameEn),text(data.nameAr),text(data.countryCode,2,2).toUpperCase(),enabled(data.active)];

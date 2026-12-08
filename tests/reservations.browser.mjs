@@ -89,6 +89,7 @@ try{await identityFixture(async f=>{
  // On a phone, find and reserve the direct international departure through the public UI.
  const company=need(await f.admin.request(base)).company;
  need(await f.admin.request(base,'PATCH',{...company,id:undefined,operatingCountries:['EG'],...pw}));
+ need(await f.admin.request('platform/countries/EG','PUT',{cityCreationOpen:true,notes:'',version:1,...pw}));
  const cairo=need(await f.admin.request('cities','POST',{
   code:'CAI',nameEn:'Cairo',nameAr:'Cairo',countryCode:'EG',active:true,...pw,
  })).id;

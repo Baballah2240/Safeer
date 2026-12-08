@@ -1,4 +1,5 @@
 // Cities and company route planning share the existing staff dialog/session UI.
+import {countryName} from './countries.js';
 const select=(name,label,options,value,{t,e},required=true)=>`<label>${t(label)}<select name="${name}" ${required?'required':''}>${options.map(([id,title])=>`<option value="${e(id)}" ${id===value?'selected':''}>${e(title)}</option>`).join('')}</select></label>`;
 const names=(row,{input,e})=>input('nameEn','English name','text',`maxlength="100" value="${e(row?.nameEn||'')}"`)+input('nameAr','Arabic name','text',`dir="rtl" maxlength="100" value="${e(row?.nameAr||'')}"`);
 const enabled=(row,{t})=>`<label class="staff-check"><input name="active" type="checkbox" ${row?.active!==false?'checked':''}>${t('Active')}</label>`;
@@ -23,11 +24,18 @@ export function citiesView(data,{t,e,language}){
  return `<section class="staff-panel"><header class="staff-section-head"><div><h1>${t('Cities & destinations')}</h1><p>${t('Shared city catalog. Only the Super Administrator can change it.')}</p></div>${data.canManage?`<button type="button" data-city-create class="staff-primary">${t('Add city')}</button>`:''}</header><label>${t('Search')}<input id="staff-search" type="search" placeholder="${e(t('Search cities'))}"></label><div class="staff-grid route-catalog">${data.items.map(c=>`<article class="staff-record city-record" data-search="${e(c.nameEn+' '+c.nameAr+' '+c.code)}">${cityPhotoUrl(c)?`<img class="city-photo" src="${cityPhotoUrl(c)}" alt="" width="320" height="180" loading="lazy">`:`<span class="city-photo city-photo-empty">${t('No photo yet')}</span>`}<strong>${name(c)}</strong><p><bdi>${e(c.code)} · ${e(c.countryCode)}</bdi></p><span class="staff-badge">${t(c.active?'Active':'Inactive')}</span>${data.canManage?`<div class="staff-actions"><button type="button" data-city-edit="${c.id}">${t('Edit city')}</button><button type="button" data-city-photo="${c.id}">${t('City photo')}</button></div>`:''}</article>`).join('')||`<p>${t('No cities yet. Ask the Super Administrator to add them.')}</p>`}</div></section>`;
 }
 export function bindCities(root,data,ctx){
- const {api,openForm,input,currentPassword,e}=ctx;
- const form=row=>openForm(row?'Edit city':'Add city',names(row,ctx)+input('code','Code','text',`pattern="[A-Za-z0-9_-]+" maxlength="40" value="${e(row?.code||'')}"`)+input('countryCode','Country code','text',`pattern="[A-Za-z]{2}" minlength="2" maxlength="2" value="${e(row?.countryCode||'SD')}"`)+enabled(row,ctx)+currentPassword(),f=>api('cities'+(row?'/'+row.id:''),row?'PATCH':'POST',{...Object.fromEntries(f),active:f.has('active'),...(row?{version:row.version}:{})}));
+ const {api,openForm,input,currentPassword,e,t,language}=ctx;
+ const form=row=>{
+  const choices=[['',t('Choose a country')],...data.countries
+   .filter(c=>c.cityCreationOpen||c.countryCode===row?.countryCode)
+   .map(c=>[c.countryCode,countryName(c.countryCode,language)])];
+  if(row&&!choices.some(([code])=>code===row.countryCode))choices.push([row.countryCode,countryName(row.countryCode,language)]);
+  const confirm=row?'':`<label class="staff-check"><input type="checkbox" required>${t('Confirm the city belongs to the selected country')}</label>`;
+  openForm(row?'Edit city':'Add city',select('countryCode','Country',choices,row?.countryCode||'',ctx)+confirm+names(row,ctx)+input('code','Code','text',`pattern="[A-Za-z0-9_-]+" maxlength="40" value="${e(row?.code||'')}"`)+enabled(row,ctx)+currentPassword(),
+   f=>api('cities'+(row?'/'+row.id:''),row?'PATCH':'POST',{...Object.fromEntries(f),active:f.has('active'),...(row?{version:row.version}:{})}));
+ };
  root.querySelector('[data-city-create]')?.addEventListener('click',()=>form());
  root.querySelectorAll('[data-city-edit]').forEach(b=>b.onclick=()=>form(data.items.find(c=>c.id===b.dataset.cityEdit)));
- const {t}=ctx;
  root.querySelectorAll('[data-city-photo]').forEach(b=>b.onclick=()=>{const c=data.items.find(x=>x.id===b.dataset.cityPhoto);
   openForm('City photo',`<p>${t('Passengers see this photo on popular routes to this city. Use a landscape picture of the place, not a bus.')}</p>${cityPhotoUrl(c)?`<img class="city-photo" src="${cityPhotoUrl(c)}" alt="" width="320" height="180">`:''}<label>${t('Photo (PNG, JPEG or WebP)')}<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>${c.photoVersion?`<label class="staff-check"><input name="removePhoto" type="checkbox">${t('Remove photo')}</label>`:''}`+currentPassword(),
    async f=>{const file=f.get('photo'),remove=f.has('removePhoto');if(!(file&&file.size)&&!remove)throw Error('INVALID_PHOTO');

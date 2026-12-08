@@ -34,8 +34,20 @@ try{await identityFixture(async f=>{
  // Open Kuwait: details and its company; open the company's full workspace.
  await click('[data-country-open=KW]');await until('Boolean(document.querySelector("#country-companies [data-country-company]"))');
  assert.ok(await evaluate('document.querySelector("#country-companies").textContent.includes("Fictional Kuwait Bus")'));await shot('country-kw-1366-en');
+ await click('[data-country-toggle]');await fill('[name=currentPassword]',f.password);await submit();await saved();
+ await until('document.querySelector("[data-country-toggle]")?.textContent==="Close country"');
+ await click('[data-country-edit]');await fill('[name=notes]','Fictional catalog note');await fill('[name=currentPassword]',f.password);await submit();await saved();
+ assert.ok(await evaluate('document.querySelector(".country-facts").textContent.includes("Fictional catalog note")'));
  await click(`[data-country-company="${cid}"]`);await until('Boolean(document.querySelector("[data-company-section]"))&&document.body.textContent.includes("Fictional Kuwait Bus")');
  assert.ok(await evaluate('document.querySelectorAll("[data-company-section]").length>=5'),'the full company workspace with its sections');await shot('company-from-country-1366-en');
+ await until('document.querySelector("[data-company-country]")?.dataset.companyCountry==="KW"');
+ await click('[data-company-country=KW]');await until('Boolean(document.querySelector("#country-companies [data-country-company]"))');
+ await click('[data-country-toggle]');await fill('[name=currentPassword]',f.password);await submit();await saved();
+ await until('document.querySelector("[data-country-toggle]")?.textContent==="Open country"');
+ await click('[data-tab=cities]');await until('Boolean(document.querySelector("[data-city-create]"))');await click('[data-city-create]');
+ assert.deepEqual(await evaluate('Array.from(document.querySelector("[name=countryCode]").options,x=>x.value)'),['','SD']);
+ assert.equal(await evaluate('document.querySelector("[name=countryCode]").value'),'');
+ await click('[data-dialog-cancel]');
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await evaluate('localStorage.setItem("safeer.language","ar")');await send('Page.navigate',{url:web.origin+'/staff?lang=ar&tab=countries'});await until('Boolean(document.querySelector(".staff-welcome"))');
  await until('Boolean(document.querySelector("#country-prices"))');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+2'),'fits a phone');

@@ -507,3 +507,7 @@ Company navigation groups keep a single disclosure open. Opening another group c
 ## Store submission preparation
 
 Prepare Play bundles and iOS project sources for Passenger and Driver. Preserve direct Android distribution as a separate build. Developer verification, Mac signing and device acceptance precede store submission.
+
+## Country catalog controls (2026-12-08)
+
+A Super Administrator can open or close a supported country for new cities and edit internal country notes. Sudan starts open. Existing cities, published trips and tickets remain usable. The existing company operating-country and cross-border corridor rules still apply.

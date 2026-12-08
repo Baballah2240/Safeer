@@ -37,13 +37,25 @@ export class PlatformService {
  // D145: every served country with its setup (currency, phone code, time zone, card provider and whether its
  // keys are configured), company counts and standard price, for the Super Administrator's Countries panel.
  countries(token:string){return this.run(token,true,async c=>{
+  const controls=(await c.query("SELECT safeer.country_catalog_read() AS row")).rows[0].row as {countryCode:string;cityCreationOpen:boolean;notes:string;version:number}[];
   const counts=(await c.query('SELECT safeer.platform_countries() AS row')).rows[0].row.items as {countryCode:string,companies:number,approved:number}[];
   const prices=(await c.query('SELECT safeer.country_prices_read() AS row')).rows[0].row.items as {countryCode:string}[];
   const provider=(code:string)=>code==='EG'?'paymob':['KW','SA','QA'].includes(code)?'myfatoorah':null;
-  return {items:Object.entries(countries).map(([code,x])=>{const n=counts.find(r=>r.countryCode===code);return {countryCode:code,calling:x.calling,currency:x.currency,digits:currencyDigits(x.currency),timezone:x.zone,
+  return {items:Object.entries(countries).map(([code,x])=>{const n=counts.find(r=>r.countryCode===code);return {...controls.find(r=>r.countryCode===code),countryCode:code,calling:x.calling,currency:x.currency,digits:currencyDigits(x.currency),timezone:x.zone,
    companies:n?.companies??0,approved:n?.approved??0,cardProvider:provider(code),cardReady:provider(code)?cardReady(code):false,price:prices.find(p=>p.countryCode===code)||null};})};
  });}
  // D146: the companies set to one served country.
+ async saveCountry(token:string,code:string,input:unknown){
+  if(!Object.hasOwn(countries,code))fail('INVALID_COUNTRY');
+  const d=body(input,['cityCreationOpen','notes','version','currentPassword']);
+  if(typeof d.cityCreationOpen!=='boolean')fail('INVALID_INPUT');
+  const notes=text(d.notes,0,500),v=version(d.version);
+  await this.identity.reauthenticate(token,d.currentPassword);
+  return this.run(token,true,async c=>{
+   await c.query('SELECT safeer.country_catalog_save($1,$2,$3,$4)',[code,d.cityCreationOpen,notes,v]);
+   return {countryCode:code};
+  });
+ }
  countryCompanies(token:string,code:string){if(!(code in countries))fail('INVALID_COUNTRY');return this.run(token,true,async c=>(await c.query('SELECT safeer.platform_country_companies($1) AS row',[code])).rows[0].row);}
  dashboard(token:string,query:unknown){
   const d=body(query,['from','to','page']),from=day(d.from),to=day(d.to),p=d.page===undefined?'0':String(d.page);

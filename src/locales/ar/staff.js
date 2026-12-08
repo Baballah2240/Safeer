@@ -1,5 +1,18 @@
 // Arabic text: staff (moved from src/staff-i18n.js). Keys are the English text or a code; values are what is shown.
 export default {
+  "Open": "مفتوحة",
+  "City creation": "إضافة المدن",
+  "Country notes": "ملاحظات الدولة",
+  "Close country": "إغلاق الدولة",
+  "Open country": "فتح الدولة",
+  "Edit country": "تعديل الدولة",
+  "View country": "عرض الدولة",
+  "Choose a country": "اختر الدولة",
+  "Confirm the city belongs to the selected country": "أؤكد أن المدينة تتبع الدولة المحددة",
+  "Allow new cities in this country.": "السماح بإضافة مدن جديدة في هذه الدولة.",
+  "Prevent new cities in this country. Existing cities and trips stay available.": "منع إضافة مدن جديدة في هذه الدولة. تظل المدن والرحلات الحالية متاحة.",
+  "COUNTRY_CLOSED": "إضافة المدن مغلقة في هذه الدولة. افتح الدولة أولاً.",
+
 'Payment owner':'مالك إعدادات الدفع',
 'Assign payment owner':'تعيين مالك إعدادات الدفع',
 'This person can publish the company’s receiving account and QR and appoint reviewers.':'يمكن لهذا الشخص نشر حساب الشركة ورمز الدفع وتعيين المراجعين.',
