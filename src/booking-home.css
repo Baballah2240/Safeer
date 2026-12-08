@@ -196,15 +196,51 @@
  html[data-app-surface=booking][data-theme=light] body #market .passenger-bottom-nav a:focus-visible{
   outline-color:#e8772a;
  }
- html[data-app-surface=booking][data-theme=light] #market .market-seat{
-  background:#fff;color:var(--ink);border-color:var(--booking-field-border);
+ html[data-app-surface=booking][data-theme=light] #market .market-map{
+  --seat-edge:#627569;
+  --seat-taken:repeating-linear-gradient(135deg,#dce3da 0 4px,#eef1eb 4px 8px);
+  background:var(--paper);
+  border-color:#afbcaf;
  }
- html[data-app-surface=booking][data-theme=light] #market .market-seat.selected{
+ html[data-app-surface=booking][data-theme=light] #market .market-legend{
+  gap:8px 18px;
+  color:var(--ink);
+  font-weight:650;
+ }
+ html[data-app-surface=booking][data-theme=light] #market .market-legend i{
+  width:18px;height:18px;flex:none;
+ }
+ html[data-app-surface=booking][data-theme=light] #market .market-front{
+  margin:0 0 8px;padding-block:7px;
+  border:0;border-radius:8px;background:#e7eee5;color:var(--accent);
+  font-size:.85rem;font-weight:700;
+ }
+ html[data-app-surface=booking][data-theme=light] #market .market-seats{
+  padding:12px clamp(6px,2vw,20px);
+  border:1px solid #afbcaf;border-radius:14px;background:#f2f5ef;
+ }
+ html[data-app-surface=booking][data-theme=light] #market .market-map :is(.market-seat,.market-legend i){
+  position:relative;
+  background:#fff;color:var(--ink);border-color:var(--seat-edge);
+ }
+ html[data-app-surface=booking][data-theme=light] #market .market-seat{
+  min-height:48px;padding-block:10px 3px;font-size:.95rem;font-weight:750;
+ }
+ html[data-app-surface=booking][data-theme=light] #market .market-seat:not(:disabled):not(.selected):hover{
+  background:#e3eee3;border-color:var(--accent);
+ }
+ html[data-app-surface=booking][data-theme=light] #market .market-map :is(.market-seat,.market-legend i).selected{
   background:var(--accent);border-color:var(--accent);color:#fff;
  }
- html[data-app-surface=booking][data-theme=light] #market .market-seat.taken{
-  background:repeating-linear-gradient(135deg,#e0e4dd 0 4px,#f0f2ee 4px 8px);
-  color:var(--muted);border-color:var(--booking-field-border);
+ html[data-app-surface=booking][data-theme=light] #market .market-map :is(.market-seat,.market-legend i).selected::after{
+  content:'';position:absolute;inset-block-start:4px;inset-inline-end:5px;
+  width:8px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg);
+ }
+ html[data-app-surface=booking][data-theme=light] #market .market-legend i.selected::after{
+  inset-block-start:5px;inset-inline-end:3px;
+ }
+ html[data-app-surface=booking][data-theme=light] #market .market-map :is(.market-seat,.market-legend i).taken{
+  background:var(--seat-taken);color:#39463d;border-color:var(--seat-edge);
  }
 }
 @media screen and (min-width:1024px){

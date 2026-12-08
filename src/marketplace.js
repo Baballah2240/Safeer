@@ -125,8 +125,10 @@ function paintSeats(){
  box.style.setProperty('--market-columns',seatTrip.columns);
  for(const button of box.children){
   const seat=seatTrip.seats.find(s=>s.label===button.dataset.seat);if(!seat)continue;
-  const picked=selected.includes(seat.label);
-  button.style.gridRow=seat.row;button.style.gridColumn=seat.column;button.disabled=!seat.available&&!picked;button.setAttribute('aria-pressed',String(picked));button.classList.toggle('selected',picked);button.classList.toggle('taken',!seat.available&&!picked);
+  const picked=selected.includes(seat.label),taken=!seat.available&&!picked;
+  button.style.gridRow=seat.row;button.style.gridColumn=seat.column;button.disabled=taken;
+  button.setAttribute('aria-label',t('Seat')+' '+seat.label+(taken?' — '+t('Taken'):''));
+  button.setAttribute('aria-pressed',String(picked));button.classList.toggle('selected',picked);button.classList.toggle('taken',taken);
  }
  const total={fareMinor:seatTrip.fareMinor*selected.length,currency:seatTrip.currency};
  const locked=holding||unresolved?'disabled':'',seatOf=label=>seatTrip.seats.find(s=>s.label===label);

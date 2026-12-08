@@ -25,6 +25,7 @@ try{await identityFixture(async f=>{
  need(await f.admin.request(base+'/public-profile','PUT',{listed:true,aboutEn:'',aboutAr:'',phone:'+249 900 000 000',version:0,...pw}));
  await send('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
  // A passenger finds the trip and opens its seat map with no account.
+ const lightTheme=(await send('Page.addScriptToEvaluateOnNewDocument',{source:"localStorage.setItem('safeer.theme','light');"})).identifier;
  await send('Page.navigate',{url:web.origin+'/marketplace'});await until('Boolean(document.querySelector(".market-book"))');assert.ok(await evaluate('document.querySelector(".market-trip").textContent.includes("16 seats left")'));
  await click('.market-book');await until(`Boolean(document.querySelector('${seat(1)}'))`);assert.equal(await evaluate('location.pathname'),'/trip/'+id);
  assert.equal(await evaluate('document.querySelector("#market-hold").disabled'),true,'Nothing can be held before choosing a seat.');
@@ -37,6 +38,20 @@ try{await identityFixture(async f=>{
  assert.equal(await evaluate(`document.querySelector('${seat(2)}').disabled`),true);assert.equal(await evaluate(`document.querySelector('${seat(1)}').getAttribute('aria-pressed')`),'true','Seats still free stay selected.');
  assert.equal(await evaluate('location.pathname'),'/trip/'+id);
  // The hold shows a reference and a countdown based on the server's time.
+ const states=await evaluate(`(()=>{
+  const styles=selector=>getComputedStyle(document.querySelector(selector));
+  const equal=(seat,legend)=>['backgroundColor','backgroundImage','borderTopColor']
+   .every(property=>styles(seat)[property]===styles(legend)[property]);
+  return [equal('[data-seat="1"]','.market-legend .selected'),
+   equal('[data-seat="2"]','.market-legend .taken'),
+   equal('[data-seat="3"]','.market-legend i:not([class])'),
+   getComputedStyle(document.querySelector('[data-seat="1"]'),'::after').content!=='none',
+   document.querySelector('[data-seat="2"]').getAttribute('aria-label').includes('Taken')];
+ })()`);
+ assert.deepEqual(states,[true,true,true,true,true],'Light seat states match the legend and announce taken seats.');
+ await evaluate('document.getAnimations().forEach(animation=>animation.finish())');
+ writeFileSync(join(shots,'booking-seat-card-light.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+ await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:lightTheme});
  // The first reply is lost after the server has committed: the page must keep the key and recover that same hold, not call the seat taken.
  await evaluate(`(()=>{const real=window.fetch;window.fetch=async(url,init)=>{if(String(url).endsWith('/public/holds')&&!window.__lost){window.__lost=1;await real(url,init);throw new TypeError('lost reply');}return real(url,init);};})()`);
  assert.equal(await evaluate(`document.querySelector('[data-name-seat="1"]').value`),'Fictional Traveler 1','Typed details survive a refused hold.');assert.equal(await evaluate('document.querySelector("#market-mobile").value'),'0912345678');

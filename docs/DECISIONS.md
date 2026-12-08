@@ -519,3 +519,5 @@ The landing page prioritizes trip booking and My Trips and explains company-spec
 ## Booking light-mode contrast (2026-12-08)
 
 Booking uses clearer solid cards and field outlines in light mode. Header links, keyboard focus and seat availability remain distinct against the cream surface.
+
+Booking light-mode seat maps use a separate cabin surface, a stronger front marker and a legend that matches available, selected and taken seats. The selected state includes a check and taken seats are announced as taken.
