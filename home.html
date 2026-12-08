@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Safeer | Land travel and parcel shipping across Sudan</title>
-<meta name="description" content="Safeer: book seats with approved bus companies and send parcels between Sudan's cities. Choose your seat online, pay at the station and follow every step.">
+<meta name="description" content="Safeer: book seats with approved bus companies and send parcels between Sudan's cities. Choose your seat, check the payment options and find your QR ticket in My Trips.">
 <meta name="theme-color" content="#FAF5EC">
 <link rel="icon" href="/src/brand.svg" type="image/svg+xml">
 
@@ -90,17 +90,21 @@
     </div>
     <div class="container hero-inner" data-hero-copy>
       <div class="hero-copy">
-        <p class="eyebrow" data-hero-item data-i18n="hero.eyebrow">Land travel &amp; city-to-city shipping in Sudan</p>
-        <h1 id="hero-title" data-hero-item data-i18n="hero.title">Travel and ship between Sudan’s cities, the trusted way.</h1>
-        <p class="lead" data-hero-item data-i18n="hero.lead">Book a seat with approved bus companies, or send a parcel on the same buses. Choose your seat online, pay at the station and follow every step.</p>
+        <p class="eyebrow" data-hero-item data-i18n="hero.eyebrow">Bus travel &amp; parcel shipping</p>
+        <h1 id="hero-title" data-hero-item data-i18n="hero.title">Find your next bus trip.</h1>
+        <p class="lead" data-hero-item data-i18n="hero.lead">Compare departures, pick your seat and keep your boarding pass in My Trips. Send or track a parcel with participating bus companies.</p>
         <div class="hero-ctas" data-hero-item>
           <a class="btn btn-primary btn-lg" href="/marketplace" data-safeer><span data-i18n="cta.book">Book a trip</span><svg class="icon icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-          <a class="btn btn-ghost btn-lg" href="#shipping"><svg class="icon" aria-hidden="true"><use href="#i-package"/></svg><span data-i18n="cta.send">Send a parcel</span></a>
-          <a class="btn btn-ghost btn-lg" href="/track" data-safeer><svg class="icon" aria-hidden="true"><use href="#i-qr"/></svg><span data-i18n="cta.follow">Track your trip</span></a>
+          <a class="btn btn-ghost btn-lg" href="/booking" data-safeer><svg class="icon" aria-hidden="true"><use href="#i-qr"/></svg><span data-i18n="hero.trips">My Trips</span></a>
+        </div>
+        <div class="hero-utilities" data-hero-item>
+          <a href="#shipping"><svg class="icon" aria-hidden="true"><use href="#i-package"/></svg><span data-i18n="cta.send">Send a parcel</span></a>
+          <a href="/track" data-safeer><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg><span data-i18n="cta.follow">Track your trip</span></a>
+          <a href="#apps"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="hero.download">Download the app</span></a>
         </div>
         <ul class="hero-chips" data-hero-item>
           <li><svg class="icon" aria-hidden="true"><use href="#i-badge"/></svg><span data-i18n="chip.approved">Approved bus companies</span></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-banknote"/></svg><span data-i18n="chip.pay">Pay at the station</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-banknote"/></svg><span data-i18n="chip.pay">Cash or bank transfer where offered</span></li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-qr"/></svg><span data-i18n="chip.track">QR tickets &amp; tracking codes</span></li>
         </ul>
       </div>
@@ -155,7 +159,7 @@
         <ul class="feature-grid" data-reveal-group>
           <li class="feature" data-reveal><span class="icon-chip orange"><svg class="icon" aria-hidden="true"><use href="#i-seat"/></svg></span><div><h3 data-i18n="travel.f1.t">Choose your seat</h3><p data-i18n="travel.f1.d">See the seat map and pick a seat for every traveler.</p></div></li>
           <li class="feature" data-reveal><span class="icon-chip orange"><svg class="icon" aria-hidden="true"><use href="#i-receipt"/></svg></span><div><h3 data-i18n="travel.f2.t">Know the fare first</h3><p data-i18n="travel.f2.d">Every trip shows its price before you hold a seat.</p></div></li>
-          <li class="feature" data-reveal><span class="icon-chip orange"><svg class="icon" aria-hidden="true"><use href="#i-timer"/></svg></span><div><h3 data-i18n="travel.f3.t">Hold now, pay at the station</h3><p data-i18n="travel.f3.d">Your seats are held for a set time while you pay the company in person.</p></div></li>
+          <li class="feature" data-reveal><span class="icon-chip orange"><svg class="icon" aria-hidden="true"><use href="#i-timer"/></svg></span><div><h3 data-i18n="travel.f3.t">Pay the way your company offers</h3><p data-i18n="travel.f3.d">Pay at the station or, where offered, transfer to the company and upload proof for staff to review before your hold expires.</p></div></li>
           <li class="feature" data-reveal><span class="icon-chip orange"><svg class="icon" aria-hidden="true"><use href="#i-qr"/></svg></span><div><h3 data-i18n="travel.f4.t">QR ticket for boarding</h3><p data-i18n="travel.f4.d">After payment your ticket appears on your phone, and the driver checks it as you board.</p></div></li>
           <li class="feature" data-reveal><span class="icon-chip orange"><svg class="icon" aria-hidden="true"><use href="#i-luggage"/></svg></span><div><h3 data-i18n="travel.f5.t">Luggage, tagged</h3><p data-i18n="travel.f5.d">Declare your bags when you book, and the station tags them for the trip.</p></div></li>
           <li class="feature" data-reveal><span class="icon-chip orange"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg></span><div><h3 data-i18n="travel.f6.t">Book as a guest</h3><p data-i18n="travel.f6.d">No account needed. Keep your booking reference to find it again.</p></div></li>
@@ -217,7 +221,7 @@
         <div class="steps-track" aria-hidden="true"><span class="steps-fill"></span><span class="steps-bus"><svg class="icon" aria-hidden="true"><use href="#i-bus"/></svg></span></div>
         <ol class="steps" id="panel-travel" role="tabpanel" aria-labelledby="tab-travel" tabindex="0">
           <li><span class="step-num" aria-hidden="true">01</span><h3 data-i18n="how.t1.t">Find your trip</h3><p data-i18n="how.t1.d">Choose your route and date, compare trips and pick your seats.</p></li>
-          <li><span class="step-num" aria-hidden="true">02</span><h3 data-i18n="how.t2.t">Hold and pay</h3><p data-i18n="how.t2.d">Your seats are held while you pay at the company’s station.</p></li>
+          <li><span class="step-num" aria-hidden="true">02</span><h3 data-i18n="how.t2.t">Hold and pay</h3><p data-i18n="how.t2.d">Choose a payment option offered by the bus company. For a bank transfer, upload your proof from the booking page.</p></li>
           <li><span class="step-num" aria-hidden="true">03</span><h3 data-i18n="how.t3.t">Board and go</h3><p data-i18n="how.t3.d">Show your QR ticket to the driver and enjoy the ride.</p></li>
         </ol>
         <ol class="steps" id="panel-ship" role="tabpanel" aria-labelledby="tab-ship" tabindex="0" hidden>
@@ -234,7 +238,7 @@
     <div class="container">
       <div class="section-head" data-reveal>
         <p class="eyebrow" data-i18n="routes.eyebrow">Routes</p>
-        <h2 id="routes-title" data-i18n="routes.title">Major routes across Sudan.</h2>
+        <h2 id="routes-title" data-i18n="routes.title">Find published routes.</h2>
         <p class="lead" data-i18n="routes.lead">Bus companies on Safeer publish their own trips and schedules. Search to see what is available on your route.</p>
       </div>
       <ul class="route-grid" data-reveal-group>
@@ -259,7 +263,7 @@
       <ul class="trust-grid" data-reveal-group>
         <li data-reveal><span class="icon-chip green"><svg class="icon" aria-hidden="true"><use href="#i-badge"/></svg></span><h3 data-i18n="trust.p1.t">Approved companies only</h3><p data-i18n="trust.p1.d">Bus companies appear on Safeer only after they are approved.</p></li>
         <li data-reveal><span class="icon-chip green"><svg class="icon" aria-hidden="true"><use href="#i-receipt"/></svg></span><h3 data-i18n="trust.p2.t">Prices you see upfront</h3><p data-i18n="trust.p2.d">Trip fares and parcel prices are shown before you pay.</p></li>
-        <li data-reveal><span class="icon-chip green"><svg class="icon" aria-hidden="true"><use href="#i-banknote"/></svg></span><h3 data-i18n="trust.p3.t">A receipt for every payment</h3><p data-i18n="trust.p3.d">Payments are recorded at the station, with a receipt you can keep.</p></li>
+        <li data-reveal><span class="icon-chip green"><svg class="icon" aria-hidden="true"><use href="#i-banknote"/></svg></span><h3 data-i18n="trust.p3.t">A receipt for every payment</h3><p data-i18n="trust.p3.d">Once payment is confirmed, you can keep your receipt.</p></li>
         <li data-reveal><span class="icon-chip green"><svg class="icon" aria-hidden="true"><use href="#i-qr"/></svg></span><h3 data-i18n="trust.p4.t">Tickets checked at boarding</h3><p data-i18n="trust.p4.d">Drivers check every ticket, so only booked travelers board.</p></li>
         <li data-reveal><span class="icon-chip green"><svg class="icon" aria-hidden="true"><use href="#i-user-check"/></svg></span><h3 data-i18n="trust.p5.t">Parcels for the right person</h3><p data-i18n="trust.p5.d">A parcel is handed over only when the receiver’s details match.</p></li>
         <li data-reveal><span class="icon-chip green"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span><h3 data-i18n="trust.p6.t">Your data kept private</h3><p data-i18n="trust.p6.d">Passenger details are erased 90 days after the trip.</p></li>
@@ -307,7 +311,7 @@
         <li class="app-card" data-reveal>
           <span class="icon-chip orange"><svg class="icon" aria-hidden="true"><use href="#i-seat"/></svg></span>
           <h3 data-i18n="apps.p.t">Safeer Passenger</h3>
-          <p data-i18n="apps.p.d">Find trips, choose your seats and open your QR ticket, even without internet.</p>
+          <p data-i18n="apps.p.d">Find trips, choose seats, submit bank transfer proof where offered, and open saved QR tickets offline.</p>
           <a class="btn btn-primary" href="/mobile/download/booking" data-app-download="booking"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="apps.p.btn">Download Passenger app</span></a>
         </li>
         <li class="app-card" data-reveal>

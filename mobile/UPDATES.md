@@ -1,5 +1,9 @@
 # Safeer mobile status
 
+## Safeer Passenger 0.28.3 (28003) - 2026-12-08
+
+The signed Passenger APK and its SHA-256 checksum are public in GitHub release v0.28.3. The booking and trip-search pages use the shared Passenger release metadata. The Driver 0.28.3 APK remains in the separate unpublished draft.
+
 ## Safeer Passenger and Driver 0.28.2 (28002) ? 2026-12-05
 
 Both Flutter apps use the website palette: cream surfaces, deep green navigation and burnt orange actions. The Android launch screens and app icons match. This version uses the existing signed Android update channel and preserves the Passenger and Driver application IDs.

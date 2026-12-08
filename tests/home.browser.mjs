@@ -39,6 +39,7 @@ try{
  assert.match(await evaluate('document.querySelector(".hero-media img").currentSrc'),/\/src\/coach-\d+\.webp$/);
  assert.ok(await evaluate('[...document.querySelectorAll("a[data-safeer]")].every(a=>new URL(a.href).origin===location.origin)'),'relative Safeer links');
  assert.equal(await evaluate('getComputedStyle(document.getElementById("panel-ship")).display'),'none','inactive steps hidden');
+ assert.equal(await evaluate(`document.querySelector('[data-i18n="hero.trips"]').closest('a').pathname`),'/booking');
  // Scroll motion: the bus drifts and the steps bus follows the section.
  await evaluate('scrollTo({top:300,behavior:"instant"})');await sleep(250);
  assert.match(await evaluate('document.querySelector("[data-hero-media]").style.transform'),/translate3d\(0px?, ?[1-9]/);

@@ -1,5 +1,9 @@
 // Arabic text: booking (moved from src/marketplace.js). Keys are the English text or a code; values are what is shown.
 export default {
+  "Safeer Passenger for Android": "سفير للركاب على أندرويد",
+  "Find trips and keep your saved tickets on your phone.": "ابحث عن الرحلات واحتفظ بتذاكرك المحفوظة على هاتفك.",
+  "Hold your seats for a limited time and use a payment option offered by your bus company.": "احجز مقاعدك لمدة محددة واستخدم إحدى طرق الدفع التي تتيحها شركة الحافلات.",
+  "Payment options depend on your bus company.": "تختلف طرق الدفع حسب شركة الحافلات.",
 'Egypt entry guidance for British passport holders':'إرشادات دخول مصر لحاملي جواز السفر البريطاني',
 'Sudan entry guidance for British passport holders':'إرشادات دخول السودان لحاملي جواز السفر البريطاني',
 'The onward bus was canceled.':'أُلغيت رحلة الحافلة التالية.',

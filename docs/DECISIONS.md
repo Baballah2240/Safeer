@@ -511,3 +511,7 @@ Prepare Play bundles and iOS project sources for Passenger and Driver. Preserve 
 ## Country catalog controls (2026-12-08)
 
 A Super Administrator can open or close a supported country for new cities and edit internal country notes. Sudan starts open. Existing cities, published trips and tickets remain usable. The existing company operating-country and cross-border corridor rules still apply.
+
+## Public landing and Passenger downloads (2026-12-08)
+
+The landing page prioritizes trip booking and My Trips and explains company-specific transfer review. Booking and trip search provide a Passenger Android download using the shared release metadata. Publish Passenger 0.28.3 only, as approved by the owner.

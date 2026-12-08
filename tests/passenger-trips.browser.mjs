@@ -7,6 +7,7 @@ import {chrome} from './support/chrome.mjs';
 import {identityFixture} from './support/identity-db.mjs';
 import {setup,ok} from './support/boarding-fixture.mjs';
 import {startServer} from '../server.mjs';
+import {appRelease} from '../src/app-release.js';
 let apiOrigin='',browser;
 const built=process.env.SAFEER_BROWSER_BUILT==='1',web=await startServer({port:0,built,identityApiUrl:()=>apiOrigin});
 const shots=resolve('.qa/passenger-glass-'+(built?'built':'source'));mkdirSync(shots,{recursive:true});
@@ -21,6 +22,8 @@ try{await identityFixture(async f=>{
  const click=s=>evaluate(`document.querySelector(${JSON.stringify(s)}).click()`),fill=(s,value)=>evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(s)});n.value=${JSON.stringify(value)};n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));})()`);
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await send('Page.navigate',{url:web.origin+'/booking'});await until('document.querySelector(".passenger-empty")?.textContent.includes("No upcoming trips")');assert.equal(await evaluate('document.querySelectorAll(".journey-card").length'),0,'Empty is honest, with no fabricated bookings');
+ assert.equal(await evaluate('document.querySelector("#download .drawer-download")?.href'),appRelease.apps.booking.url);
+ assert.ok(await evaluate('document.querySelector("#download .drawer-download bdi")?.textContent=== '+JSON.stringify(appRelease.apps.booking.versionName)));
  for(const b of [paid,held,cancelled,past])await evaluate(`localStorage.setItem('safeer-hold-${b.reference}','${b.key}')`);
  const shot=async name=>{await evaluate('document.getAnimations().forEach(a=>a.finish())');writeFileSync(join(shots,name+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));};
  let layouts=0;
