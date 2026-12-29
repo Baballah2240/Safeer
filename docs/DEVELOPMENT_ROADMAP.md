@@ -1,22 +1,5 @@
 # Development roadmap
 
-## 2026-12-05 - Company transfer checkout
-
-Company receiving instructions, private proof review, and the shared posting flow cover passenger bookings.
-
-
-## Driver Trip Dashboard - D66, 2026-11-10
-
-D66 implements the Driver dashboard, one-tap camera boarding, passenger search/filters and independent Driver release. Physical-phone verification was declined by the owner; automated browser camera/video and isolated database verification cover this release. See [D66 handover](archive/DRIVER_TRIP_DASHBOARD_0.18.0_2026-11-10.md).
-
-## Operations dashboard and booking homepage - D65, 2026-11-10
-
-The staff workspace adopts the D64 violet-blue glass palette (data-app-surface=staff, operations.css). Inside a company the sidebar lists Overview, Trips, Routes, Bookings, Drivers, Vehicles, Reports, then Operations (Station, Luggage, Shipments) and Settings, each shown only with its permission. Overview (migration 0018, read-only) shows Departures today, Passengers booked, Boarded and Needs attention, the Today's departures table (time, route, vehicle, driver, booked/capacity, boarded/booked, labelled status), a side panel with trip details, boarding progress, passengers and recent scans, and delayed or driver-unassigned trips. Figures come only from valid tickets on confirmed bookings and boarding_records; the dashboard refreshes every 20 seconds while visible. The passenger homepage gets a booking-first hero with the illustrative coach image, a frosted From/To/Travel date/Passengers panel with a blue Find trips button, popular routes from real published city pairs, pickup/drop-off points in results, a Help section, and Book a trip / My tickets / Help / language links on desktop. Tests: tests/operations.integration.mjs (3) and tests/operations.browser.mjs.
-
-## Shipments - D59, 2026-11-09
-
-Delivered: price list, paid drop-off with receipt and tracking code, tags, journey steps, verified hand-over, returns, problems, public tracking, driver list, finance integration and 90-day erasure. Possible follow-ups needing owner decisions: refunds for returned shipments, receiver-pays-on-collection, price per route, SMS notifications.
-
 ## Audit remediation - D56, 2026-11-09
 
 The audit source fixes preserve newest-search ordering and unfinished search fields, restore the above-sidebar toggle with immediate keyboard state and clipped animation overflow, publish the owner-approved support contact, and permit a bounded 64 KiB payload only for creating public group bookings (other endpoints remain 8 KiB). The Android error screen distinguishes hosted HTTPS from USB; local patch .6/16006 is built/linted/saved. Hosted owner recovery now supports a non-superuser migration owner with explicit confirmation, duplicate-email rollback, session revocation and audit. Complete browser release gating and PostgreSQL 16 CI are added. No schema, financial policy, role grants or real account credentials are changed. See [D56 handover](archive/AUDIT_REMEDIATION_2026-11-09.md) for measured results and outstanding deployment/device verification.
@@ -126,7 +109,7 @@ Updated 2026-11-03. Sections 01-12 and the verified local upgrades (D34, D36) ar
 | 08 | Seat inventory, atomic multi-seat holds, expiry, idempotency, segment-ready allocation | 06-07 | Source complete and verified; private local database upgrade is an open owner step |
 | 09 | Guest passenger details, multi-passenger booking, secure retrieval and booking history | 08 | Source complete and verified; private local database upgrade is an open owner step |
 | 10 | Station ticketing, payment confirmation, official tickets, receipts, cancellations/refund operations | 02-03, 08-09 | Complete in source; local upgrade open; owner will revisit the money flow |
-| 11 | Passenger luggage registration, tagging/QR, tracking, exceptions and collection | 09-10 | Complete and locally upgraded under D34; D61 operational improvement |
+| 11 | Passenger luggage registration, tagging/QR, tracking, exceptions and collection | 09-10 | Complete in source; local upgrade open |
 | 12 | Local driver client, assigned-trip manifest, QR verification, boarding/departure/arrival | 05-06, 10-11 | Complete and verified locally under D36; Flutter deferred |
 | 13 | Company financial reports and read-only cash reconciliation | 10 | Complete and verified locally under D37 |
 | 14 | Platform administration, company approval UI, notifications, global analytics | Existing module APIs through 13 | Complete and verified locally under D38; see CURRENT_STATE |
@@ -172,20 +155,3 @@ Completed D22 tactile styling for the existing local interface. This visual upda
 ## 0.3.4 - Dark mode (2026-10-31)
 
 Completed the owner-requested D23 dark-mode follow-up. Both themes retain Section 02 staff workflows and the fictional passenger preview; Section 03 remains deferred.
-
-## 2026-11-09 - D61 luggage operations follow-up
-
-The owner selected improvement of the existing Section 11 workflow. Core registration, paid-ticket checks, one-time QR tags/replacement, custody transitions, exceptions and verified collection are implemented, not future prototype work. This follow-up adds fresh-search loading safety, explicit refresh, guidance at the 50-row display bound and a permanent-loss warning for missing-bag resolution. Existing permissions, privacy, refund rules and database schema are unchanged. See [the operational plan](workflows/LUGGAGE_IMPROVEMENT_2026-11-09.md) for responsibilities, acceptance gates and deferred work.
-
-## 2026-11-09 - Mobile menus and update (D63)
-
-D63 mobile-menu follow-up: separate app identity, descriptive navigation, grouped account actions, compact settings, 44px targets, responsive landscape coverage and new signed update artifacts are implemented and verified. See [the release handover](archive/MOBILE_MENUS_0.16.3_2026-11-09.md).
-
-## 2026-11-10 - My Trips glass redesign (D64)
-
-D64 adds My Trips, guest Profile/settings, passenger-count search intent, itinerary/ticket presentation and exact app colors. It builds on the separately committed D59 shipments without rewriting that migration or its workflows. Deployment and download evidence are tracked separately from source checks. See [the design/release handover](archive/MY_TRIPS_GLASS_0.17.0_2026-11-10.md).
-
-
-### D147
-
-D147 adds Bankak receipt intake and optional approval using existing box-office settlement.

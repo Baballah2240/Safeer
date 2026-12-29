@@ -1,4 +1,3 @@
-import {intlLocale,nextLanguage,textDir,languageName,languageOr} from './locales/index.js';
 import {themeButton,sidebarButton} from './theme.js';
 import {translate} from './i18n.js';
 import {createDemo} from './demo.mjs';
@@ -9,7 +8,7 @@ const root = document.querySelector('#app');
 const dialog = document.querySelector('#reference-dialog');
 let companyId = state.companies[0].id;
 let tab = 'overview';
-let language = languageOr(new URL(location.href).searchParams.get('lang'));
+let language = new URL(location.href).searchParams.get('lang') === 'ar' ? 'ar' : 'en';
 let tripId = state.trips[0].id;
 let selectedSeat = null;
 let passengerName = 'Demo passenger';
@@ -20,8 +19,8 @@ let toastTimer;
 const t = value => translate(value, language);
 
 const e = value => String(value).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
-const number = value => new Intl.NumberFormat(intlLocale(language)).format(value);
-const date = value => new Intl.DateTimeFormat(intlLocale(language), {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}).format(value);
+const number = value => new Intl.NumberFormat(language === 'ar' ? 'ar-SD' : 'en-GB').format(value);
+const date = value => new Intl.DateTimeFormat(language === 'ar' ? 'ar-SD' : 'en-GB', {timeZone:'Africa/Khartoum', day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}).format(value);
 const companyName = company => language === 'ar' ? company.nameAr : company.name;
 const route = trip => `${t(trip.from)} <span class="route-arrow" aria-hidden="true">↗</span> ${t(trip.to)}`;
 const nav = [['overview','Overview','◫'],['passengers','Passenger reservations','▦'],['settings','Company policy','⚙']];
@@ -36,10 +35,15 @@ function tripTable(workspace) {
 }
 
 function overview(workspace) {
-  const available = workspace.trips.reduce((sum, trip) => sum + trip.capacity - occupiedSeats(state,trip.id).size, 0);
-  return `<section class="metrics">${[['Sample trips',workspace.trips.length],['Available seats',available],['Active reservations',workspace.reservations.filter(row=>row.status==='reserved').length],['Total seats',workspace.trips.reduce((sum,trip)=>sum+trip.capacity,0)]].map(([label,value],index)=>`<article class="metric"><span>${t(label)}</span><strong>${number(value)}</strong><small>0${index+1} <span class="metric-line"></span></small></article>`).join('')}</section>
-    <section class="panel"><div class="section-heading"><div><p class="eyebrow">SAFEER / ${t('Trip')}</p><h2>${t('Upcoming sample trips')}</h2></div><button class="secondary" data-nav="passengers">${t('View trips')}</button></div>${tripTable(workspace)}</section>
-    <div class="two-columns"><section class="panel"><h2>${t('Passenger booking flow')}</h2><article class="flow-item"><span class="flow-number">01</span><div><h3>${t('Passenger journey')}</h3><p>${t('Choose trip → choose seat → reserve → pay the company offline.')}</p></div></article><article class="flow-item"><span class="flow-number">02</span><div><h3>${t('Official ticket after station payment')}</h3><p>${t('Company staff confirm offline payment before issuing a final ticket and receipt.')}</p></div></article></section><section class="panel"><h2>${t('Confirmed basics')}</h2><ul class="check-list">${['Passenger transport and luggage in release 1','Separate workspaces for independent companies','Company-defined payment deadlines','No online payment collection'].map(label=>`<li>${t(label)}</li>`).join('')}</ul><button class="text-button" data-nav="settings">${t('Plan the real system')} ↗</button></section></div>`;
+  const today = new Date().toISOString().slice(0,10);
+  const todays = workspace.trips.filter(t=>t.departureAt.slice(0,10)===today);
+  const departuresToday = todays.length;
+  const passengersBooked = workspace.reservations.filter(row=>row.status==='reserved').length;
+  const boarded = workspace.reservations.filter(row=>row.status==='boarded').length;
+  const needsAttention = workspace.reservations.filter(row=>row.status==='problem').length;
+  return `<section class="metrics">${[['Departures today',departuresToday],['Passengers booked',passengersBooked],['Boarded',boarded],['Needs attention',needsAttention]].map(([label,value])=>`<article class="metric"><span>${t(label)}</span><strong>${number(value)}</strong><small>${t('trips')}</small></article>`).join('')}</section>
+    <section class="panel"><div class="section-heading"><div><p class="eyebrow">SAFEER / ${t('Operations')}</p><h2>${t('Today\'s departures')}</h2></div><button class="primary" data-nav="passengers">${t('Create trip')}</button></div>${todays.length?`<div class="table-wrap"><table><thead><tr>${['Trip','Departure','Vehicle','Status','Actions'].map(label=>`<th>${t(label)}</th>`).join('')}</tr></thead><tbody>${todays.map(trip=>`<tr><td><strong>${route(trip)}</strong></td><td>${e(date(trip.departureAt))}</td><td><span class="vehicle">${e(trip.vehicle)}</span></td><td><span class="status">${t('Scheduled')}</span></td><td><button class="text-button" data-open-trip="${trip.id}">${t('View')} <span aria-hidden="true">↗</span></button></td></tr>`).join('')}</tbody></table></div>`:`<p class="market-empty">${t('No departures today.')}</p><button type="button" class="primary" data-nav="passengers">${t('Create trip')}</button>`}</section>
+    <section class="panel"><h2>${t('Passenger booking flow')}</h2><article class="flow-item"><span class="flow-number">01</span><div><h3>${t('Passenger journey')}</h3><p>${t('Choose trip → choose seat → reserve → pay the company offline.')}</p></div></article><article class="flow-item"><span class="flow-number">02</span><div><h3>${t('Official ticket after station payment')}</h3><p>${t('Company staff confirm offline payment before issuing a final ticket and receipt.')}</p></div></article></section><section class="panel"><h2>${t('Confirmed basics')}</h2><ul class="check-list">${['Passenger transport and luggage in release 1','Separate workspaces for independent companies','Company-defined payment deadlines','No online payment collection'].map(label=>`<li>${t(label)}</li>`).join('')}</ul><button class="text-button" data-nav="settings">${t('Plan the real system')} ↗</button></section></div>`;
 }
 
 function reservationTable(workspace) {
@@ -68,8 +72,8 @@ function render() {
   expireReservations(state);
   const workspace = workspaceFor(state,companyId);
   document.documentElement.lang = language;
-  document.documentElement.dir = textDir(language);
-  root.innerHTML = `<div class="shell"><div class="sidebar-column"><div class="sidebar-toolbar">${sidebarButton(language,"preview-sidebar")}</div><aside class="sidebar" id="preview-sidebar"><a class="brand" href="/demo?lang=${language}"><img src="/src/brand.svg" alt=""><span>Safeer <small>سفير</small></span></a><p class="sidebar-label">${t('Transport workspace')}</p><nav aria-label="${t('Transport workspace')}">${nav.map(([id,label,icon])=>`<button type="button" class="nav-item ${tab===id?'active':''}" data-nav="${id}" ${tab===id?'aria-current="page"':''}><span aria-hidden="true">${icon}</span>${t(label)}</button>`).join('')}<a class="nav-item" href="/staff?lang=${language}"><span aria-hidden="true">↗</span>${t('Staff access')}</a></nav><div class="sidebar-footer"><span class="live-dot"></span>${t('Local prototype')}<small>${t("Staff and permissions")} \u00b7 ${t("Sudan")}</small></div></aside></div><div class="workspace"><header class="topbar"><label class="company-control"><span>${t('Demo company')}</span><select id="company-select">${state.companies.map(company=>`<option value="${company.id}" ${company.id===companyId?'selected':''}>${e(companyName(company))}</option>`).join('')}</select></label><div class="header-actions">${themeButton(language)}<span class="demo-badge">${t('Local prototype')}</span><button type="button" id="language-button" class="secondary" lang="${nextLanguage(language)}">${languageName(nextLanguage(language))}</button></div></header><main><div class="notice"><span aria-hidden="true">◉</span>${t('Fictional reservations reset on refresh. Staff accounts are managed separately in Staff access.')}</div><header class="page-heading"><div><p class="eyebrow">SAFEER / ${e(companyName(workspace.company))}</p><h1>${t(tab==='overview'?'Passenger transport workspace':nav.find(row=>row[0]===tab)[1])}</h1><p>${t('Browse sample trips, choose a seat and review the reservation.')}</p></div>${tab==='overview'?`<button type="button" class="primary" data-nav="passengers">${t('Passenger preview')} ↗</button>`:''}</header>${tab==='overview'?overview(workspace):tab==='passengers'?passengers(workspace):settings(workspace)}<footer class="footer"><strong>Safeer / سفير</strong><span>${t('All prices, routes and availability shown are illustrative. No actual travel is booked.')}</span></footer></main></div></div>`;
+  document.documentElement.dir = language==='ar'?'rtl':'ltr';
+  root.innerHTML = `<div class="shell"><div class="sidebar-column"><div class="sidebar-toolbar">${sidebarButton(language,"preview-sidebar")}</div><aside class="sidebar" id="preview-sidebar"><a class="brand" href="/?lang=${language}"><img src="/src/brand.svg" alt=""><span>Safeer <small>سفير</small></span></a><p class="sidebar-label">${t('Transport workspace')}</p><nav aria-label="${t('Transport workspace')}">${nav.map(([id,label,icon])=>`<button type="button" class="nav-item ${tab===id?'active':''}" data-nav="${id}" ${tab===id?'aria-current="page"':''}><span aria-hidden="true">${icon}</span>${t(label)}</button>`).join('')}<a class="nav-item" href="/staff?lang=${language}"><span aria-hidden="true">↗</span>${t('Staff access')}</a></nav><div class="sidebar-footer"><span class="live-dot"></span>${t('Local prototype')}<small>${t("Staff and permissions")} \u00b7 ${t("Sudan")}</small></div></aside></div><div class="workspace"><header class="topbar"><label class="company-control"><span>${t('Demo company')}</span><select id="company-select">${state.companies.map(company=>`<option value="${company.id}" ${company.id===companyId?'selected':''}>${e(companyName(company))}</option>`).join('')}</select></label><div class="header-actions">${themeButton(language)}<span class="demo-badge">${t('Local prototype')}</span><button type="button" id="language-button" class="secondary" lang="${language==='en'?'ar':'en'}">${language==='en'?'العربية':'English'}</button></div></header><main><div class="notice"><span aria-hidden="true">◉</span>${t('Fictional reservations reset on refresh. Staff accounts are managed separately in Staff access.')}</div><header class="page-heading"><div><p class="eyebrow">SAFEER / ${e(companyName(workspace.company))}</p><h1>${t(tab==='overview'?'Passenger transport workspace':nav.find(row=>row[0]===tab)[1])}</h1><p>${t('Browse sample trips, choose a seat and review the reservation.')}</p></div>${tab==='overview'?`<button type="button" class="primary" data-nav="passengers">${t('Passenger preview')} ↗</button>`:''}</header>${tab==='overview'?overview(workspace):tab==='passengers'?passengers(workspace):settings(workspace)}<footer class="footer"><strong>Safeer / سفير</strong><span>${t('All prices, routes and availability shown are illustrative. No actual travel is booked.')}</span></footer></main></div></div>`;
   bind();
 }
 
@@ -77,7 +81,7 @@ function showReference(id) {
   const workspace = workspaceFor(state,companyId), row=workspace.reservations.find(item=>item.id===id);
   if (!row) return;
   const trip = workspace.trips.find(item=>item.id===row.tripId);
-  dialog.dir = textDir(language);
+  dialog.dir = language==='ar'?'rtl':'ltr';
   dialog.innerHTML = `<div class="reference-sheet"><header class="reference-heading"><img src="/src/brand.svg" alt=""><span>Safeer / سفير</span><button type="button" class="secondary no-print" data-close>${t('Close')}</button></header><p class="eyebrow">${t('UNPAID · DEMONSTRATION')}</p><h2 id="reference-title">${t('Reservation reference')}</h2><bdi class="reference reference-large">${e(row.reference)}</bdi><dl>${[['Company',companyName(workspace.company)],['Passenger',row.passengerName],['Luggage',t(row.hasLuggage?'Has luggage':'No luggage')],...(row.hasLuggage?[['Luggage description',row.luggageDescription]]:[]),['Route',t(trip.from)+' → '+t(trip.to)],['Departure',date(trip.departureAt)],['Seat',number(row.seat)],['Example fare',number(trip.fare)+' '+trip.currency],['Status',t(row.status)],['Payment deadline',date(row.expiresAt)]].map(([key,value])=>`<div><dt>${t(key)}</dt><dd>${e(value)}</dd></div>`).join('')}</dl><p class="callout">${t('This reference is not proof of payment or permission to board. All details and prices are fictional.')}</p><button type="button" class="primary no-print" data-print>${t('Print reference')}</button></div>`;
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
   dialog.querySelector('[data-print]').onclick = () => window.print();
@@ -88,7 +92,7 @@ function safely(action) { try { action(); } catch(error) { toast(error.message,t
 
 function bind() {
   root.querySelectorAll('[data-nav]').forEach(button=>button.onclick=()=>{tab=button.dataset.nav;selectedSeat=null;render();});
-  root.querySelector('#language-button').onclick=()=>{language=nextLanguage(language);const url=new URL(location.href);url.searchParams.set('lang',language);history.replaceState(null,'',url);render();};
+  root.querySelector('#language-button').onclick=()=>{language=language==='en'?'ar':'en';const url=new URL(location.href);url.searchParams.set('lang',language);history.replaceState(null,'',url);render();};
   root.querySelector('#company-select').onchange=event=>{companyId=event.target.value;tripId=workspaceFor(state,companyId).trips[0].id;selectedSeat=null;passengerName='Demo passenger';hasLuggage=false;luggageDescription='';render();};
   root.querySelectorAll('[data-open-trip]').forEach(button=>button.onclick=()=>{tripId=button.dataset.openTrip;selectedSeat=null;tab='passengers';render();});
   const tripSelect=root.querySelector('#trip-select'); if(tripSelect)tripSelect.onchange=event=>{tripId=event.target.value;selectedSeat=null;render();};

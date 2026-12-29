@@ -1,18 +1,5 @@
 # System architecture
 
-## 2026-12-05 - Company transfer checkout
-
-Bank transfer checkout is shared between web and Flutter using the booking-key API. Owner-signed configuration and reviewer authorization are enforced in PostgreSQL.
-
-
-## Driver update discovery - D67, 2026-11-10
-
-Driver update metadata is refreshed without a page/form/camera rerender, and its menu always exposes a download link plus Check for updates. Existing APK versions remain unchanged. See [D67 handover](archive/DRIVER_UPDATE_DISCOVERY_2026-11-10.md) for root cause, one-time old-client recovery and verification.
-
-## Driver Trip Dashboard - D66, 2026-11-10
-
-DriverCamera uses getUserMedia(video only), local BarcodeDetector or pinned jsQR 1.4.0 fallback, no frame upload/storage, serial decoding and lifecycle cleanup. Android camera permission is restricted to the Driver flavor, fixed HTTPS origin and /driver; Booking remains camera-denied. /driver alone receives camera=(self). Per-app release metadata keeps Driver 18000 independent of Booking 17000. See [D66 handover](archive/DRIVER_TRIP_DASHBOARD_0.18.0_2026-11-10.md).
-
 ## Audit remediation - D56, 2026-11-09
 
 The audit source fixes preserve newest-search ordering and unfinished search fields, restore the above-sidebar toggle with immediate keyboard state and clipped animation overflow, publish the owner-approved support contact, and permit a bounded 64 KiB payload only for creating public group bookings (other endpoints remain 8 KiB). The Android error screen distinguishes hosted HTTPS from USB; local patch .6/16006 is built/linted/saved. Hosted owner recovery now supports a non-superuser migration owner with explicit confirmation, duplicate-email rollback, session revocation and audit. Complete browser release gating and PostgreSQL 16 CI are added. No schema, financial policy, role grants or real account credentials are changed. See [D56 handover](archive/AUDIT_REMEDIATION_2026-11-09.md) for measured results and outstanding deployment/device verification.
@@ -241,20 +228,3 @@ The Station section and booking sheets call a TicketingController backed by fixe
 ## Section 11 luggage
 
 The Luggage section calls a LuggageController backed by fixed database functions; the runtime role has no table access. The QR is built in the API from a random value, returned once as a vector path, and only its hash is stored. A hardware scanner types into the search box, and the scan goes in a request body so it stays out of logs. Registering takes the same trip lock as refunds, so a bag cannot slip in during a refund. qrcode-generator is a new runtime dependency; jsqr is used only by tests.
-
-## 2026-11-09 - D61 luggage operations follow-up
-
-The owner selected improvement of the existing Section 11 workflow. Core registration, paid-ticket checks, one-time QR tags/replacement, custody transitions, exceptions and verified collection are implemented, not future prototype work. This follow-up adds fresh-search loading safety, explicit refresh, guidance at the 50-row display bound and a permanent-loss warning for missing-bag resolution. Existing permissions, privacy, refund rules and database schema are unchanged. See [the operational plan](workflows/LUGGAGE_IMPROVEMENT_2026-11-09.md) for responsibilities, acceptance gates and deferred work.
-
-## 2026-11-09 - Mobile menus and update (D63)
-
-D63 changes shared menu presentation and modal scroll/focus handling, immediately measures replacement headers and ignores stale ResizeObserver entries. Native flavors remain sd.safeer.driver (/driver) and sd.safeer.booking (/marketplace), now 0.16.3/16300 with the same upload certificate. See [the release handover](archive/MOBILE_MENUS_0.16.3_2026-11-09.md).
-
-## 2026-11-10 - My Trips glass redesign (D64)
-
-src/passenger-ui.js holds route/timeline/ticket templates; src/passenger-glass.css scopes the exact palette to Booking/Driver. Existing /marketplace and /booking routes plus view=profile support bottom navigation. The read-only passenger projection supplies authoritative timestamps and schedule snapshots. QR geometry uses the existing ticketQr helper; raw QR token fields are removed from public API JSON. Route-only device cache excludes names, phones and QR credentials. See [the design/release handover](archive/MY_TRIPS_GLASS_0.17.0_2026-11-10.md).
-
-
-### D147
-
-Passenger checkout posts its payment choice with its booking key. The staff workspace reads receipt evidence through scoped endpoints.

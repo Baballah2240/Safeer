@@ -1,25 +1,24 @@
-/* D76 warm Safeer palette for the website and the Android clients: cream and sand, deep green, and burnt orange.
-   Text pairs meet WCAG AA; filled buttons use #B9530F (white text 4.88:1). */
+/* Shared bento / glass palette for the website and USB Android clients. */
 :root {
   color-scheme:light;font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-synthesis:none;color:var(--ink);background:var(--page);
-  --ink:#1d211f;--muted:#4e5651;--accent:#1f5d49;--warning:#8a5a00;--warning-fill:#e9a82b;--border:#e2d5be;--paper:#fcf9f3;--page:#faf5ec;
-  --surface:#fcf9f3ed;--surface-soft:#fcf9f3b8;--glass-control:#fcf9f34d;--glass-highlight:#fcf9f3a6;--glass-edge:#fcf9f3a6;--glass-shadow:#3c280f1c;--accent-wash:#e8772a14;
-  --page-art:radial-gradient(ellipse at 88% 8%,#f4a26138,transparent 48%),radial-gradient(ellipse at 12% 56%,#1f5d491a,transparent 46%),radial-gradient(ellipse at 68% 92%,#fcf9f3b3,transparent 50%);
-  --header-gap:calc(12px + var(--safe-top,0px));--header-glass:#fcf9f340;--header-reflection:#fcf9f38c;--header-edge:#fcf9f3bf;
-  --glass-tile:#fcf9f38c;--glass-sheen:#fcf9f345;--glass-rim:#fcf9f3b3;
-  --sidebar-glass:#123a2dd9;--sidebar-sheen:#f3e9d82e;
+  --ink:#251c16;--muted:#716052;--accent:#754a31;--warning:#926414;--warning-fill:#e9bd62;--border:#d8c8b9;--paper:#fffaf5;--page:#f1e9e0;
+  --surface:#fffaf5ed;--surface-soft:#fffbf5b8;--glass-control:#fffaf54d;--glass-highlight:#ffffffa6;--glass-edge:#ffffffa6;--glass-shadow:#3923151c;--accent-wash:#8b5d3b12;
+  --page-art:radial-gradient(ellipse at 88% 8%,#b98c5e70,transparent 48%),radial-gradient(ellipse at 12% 56%,#ad8a6652,transparent 46%),radial-gradient(ellipse at 68% 92%,#fffdf8b3,transparent 50%);
+  --header-gap:calc(12px + var(--safe-top,0px));--header-glass:#fffaf540;--header-reflection:#ffffff8c;--header-edge:#ffffffbf;
+  --glass-tile:#fffaf58c;--glass-sheen:#ffffff45;--glass-rim:#ffffffb3;
+  --sidebar-glass:#251a12d9;--sidebar-sheen:#fff4e82e;
   /* Compatibility aliases keep page components on the same material system. */
-  --material-paper:var(--surface);--material-control:var(--glass-control);--material-enamel:linear-gradient(135deg,#b9530f,#9a4410);--material-navy:linear-gradient(130deg,#184b3a,#0e2a20);
-  --shadow-panel:0 10px 32px #3c280f0f,inset 0 1px 0 #fcf9f3a6;--shadow-control:0 4px 14px var(--glass-shadow),inset 0 1px 0 var(--glass-highlight),inset 1px 0 0 #fcf9f345,inset 0 -1px 0 #3c280f1a;--shadow-inset:inset 0 1px 3px #3c280f08;
+  --material-paper:var(--surface);--material-control:var(--glass-control);--material-enamel:linear-gradient(135deg,#70442c,#4b2d1e);--material-navy:linear-gradient(130deg,#302219,#100d0b);
+  --shadow-panel:0 10px 32px #3923150c,inset 0 1px 0 #ffffffa6;--shadow-control:0 4px 14px var(--glass-shadow),inset 0 1px 0 var(--glass-highlight),inset 1px 0 0 #ffffff45,inset 0 -1px 0 #3923151a;--shadow-inset:inset 0 1px 3px #39231508;
 }
 @media screen {
   :root:not([data-theme="light"]) {
-    color-scheme:dark;--ink:#f2ece2;--muted:#b3bcb5;--accent:#f4a261;--warning:#f2c14e;--warning-fill:#e9a82b;--border:#2e3b35;--paper:#161d1a;--page:#0e1311;
-    --surface:#161d1aed;--surface-soft:#1f2a25b3;--glass-control:#f3e9d80d;--glass-highlight:#f3e9d84d;--glass-edge:#e8d9bf47;--glass-shadow:#00000030;--accent-wash:#f4a26114;
-    --page-art:radial-gradient(ellipse at 88% 8%,#e8772a26,transparent 48%),radial-gradient(ellipse at 8% 56%,#1f5d4980,transparent 46%),radial-gradient(ellipse at 68% 94%,#161d1a70,transparent 50%);
-    --header-glass:#161d1a38;--header-reflection:#f3e9d845;--header-edge:#e8d9bf73;
-    --glass-tile:#161d1a70;--glass-sheen:#f3e9d814;--glass-rim:#f3e9d84d;
-    --sidebar-glass:#0a0f0d59;--sidebar-sheen:#f3e9d81c;
-    --material-navy:linear-gradient(130deg,#184b3a,#0e2a20);--shadow-panel:0 12px 36px #00000028,inset 0 1px 0 #e8d9bf14;--shadow-inset:inset 0 1px 4px #00000020;
+    color-scheme:dark;--ink:#f2e8de;--muted:#bda996;--accent:#ddb990;--warning:#efc879;--warning-fill:#efc879;--border:#49392e;--paper:#211a15;--page:#100e0c;
+    --surface:#251c16ed;--surface-soft:#34271db3;--glass-control:#fff4e80d;--glass-highlight:#fff6e84d;--glass-edge:#fff2df47;--glass-shadow:#00000030;--accent-wash:#ddb99014;
+    --page-art:radial-gradient(ellipse at 88% 8%,#94694680,transparent 48%),radial-gradient(ellipse at 8% 56%,#79553666,transparent 46%),radial-gradient(ellipse at 68% 94%,#3e2e2070,transparent 50%);
+    --header-glass:#211a1538;--header-reflection:#fff4e845;--header-edge:#fff3e473;
+    --glass-tile:#2b221b70;--glass-sheen:#fff5e814;--glass-rim:#fff4e84d;
+    --sidebar-glass:#19120e59;--sidebar-sheen:#fff4e81c;
+    --material-navy:linear-gradient(130deg,#302219,#100d0b);--shadow-panel:0 12px 36px #00000028,inset 0 1px 0 #ffe6cc14;--shadow-inset:inset 0 1px 4px #00000020;
   }
 }

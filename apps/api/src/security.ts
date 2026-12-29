@@ -33,8 +33,6 @@ export function list(value: unknown,validate: (value:unknown)=>string): string[]
   if(!Array.isArray(value)||value.length>30)fail('INVALID_INPUT');
   const result=value.map(validate);if(new Set(result).size!==result.length)fail('INVALID_INPUT');return result;
 }
-// D89: a stop index on a trip (0-29); missing means the trip's first or last stop.
-export const stopIndex=(value:unknown):number|null=>{if(value===undefined||value===null||value==='')return null;const n=typeof value==='string'&&/^\d{1,2}$/.test(value)?Number(value):value;if(typeof n!=='number'||!Number.isSafeInteger(n)||n<0||n>29)fail('INVALID_SEGMENT');return n;};
 export const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
 export const secret=()=>randomBytes(32).toString('base64url');
 export const csrf=(token:string)=>createHmac('sha256',token).update('safeer-csrf-v1').digest('hex');
@@ -47,24 +45,12 @@ export function sessionToken(cookie: unknown): string {
   const token=parts[0]?.slice('safeer_session='.length);
   if(parts.length!==1||!token||!/^[A-Za-z0-9_-]{43}$/.test(token))fail('UNAUTHENTICATED',401,'Sign in to continue.');return token;
 }
-// Password hashing uses 32 MB each, so at most two run at once. D132: further sign-ins wait in a
-// short line (up to 64 people, 15 seconds) instead of being refused, so many staff can sign in together.
 let activeHashes=0;
-const hashLine:(()=>void)[]=[];
-async function hashSlot(){
-  if(activeHashes<2){activeHashes++;return;}
-  if(hashLine.length>=64)fail('BUSY',429,'Please wait and try again.');
-  await new Promise<void>((resolve,reject)=>{
-    const go=()=>{clearTimeout(timer);resolve();};
-    const timer=setTimeout(()=>{const i=hashLine.indexOf(go);if(i>=0)hashLine.splice(i,1);try{fail('BUSY',429,'Please wait and try again.');}catch(error){reject(error);}},15000);
-    hashLine.push(go);
-  });
-}
-function hashDone(){const next=hashLine.shift();if(next)next();else activeHashes--;}
 async function scrypt(value:string,salt:Buffer): Promise<Buffer> {
-  await hashSlot();
+  if(activeHashes>=2)fail('BUSY',429,'Please wait and try again.');
+  activeHashes++;
   try{return await new Promise((resolve,reject)=>derive(value,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024},(error,key)=>error?reject(error):resolve(key)));}
-  finally{hashDone();}
+  finally{activeHashes--;}
 }
 export async function hashPassword(value:string):Promise<string>{
   password(value,true);const salt=randomBytes(16);return `scrypt$32768$8$3$${salt.toString('hex')}$${(await scrypt(value,salt)).toString('hex')}`;

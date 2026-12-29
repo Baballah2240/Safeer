@@ -20,12 +20,12 @@ try{await identityFixture(async f=>{
  const submit=selector=>evaluate(`document.querySelector(${JSON.stringify(selector)}).requestSubmit()`);
  await send('Page.navigate',{url:web.origin+'/driver'});await until('Boolean(document.querySelector("#driver-login"))');
  await fill('[name=login]',login);await fill('[name=password]',s.driver.pass);await submit('#driver-login');
- await until('Boolean(document.querySelector("[data-trip]"))');await click('[data-trip]');await until('Boolean(document.querySelector("#driver-scan button:not(:disabled)"))');
- await click('[data-open-scan]');await fill('#driver-scan input',s.code.token);await submit('#driver-scan');await until('Boolean(document.querySelector("[data-board]"))');
+ await until('Boolean(document.querySelector("[data-trip]"))');await click('[data-trip]');await until('Boolean(document.querySelector("#driver-scan"))');
+ await fill('#driver-scan input',s.code.token);await submit('#driver-scan');await until('Boolean(document.querySelector("[data-board]"))');
  assert.equal((await f.migration.query('SELECT count(*)::int n FROM safeer.boarding_records')).rows[0].n,0);
  await click('[data-board]');await until('Boolean(document.querySelector(".driver-message").textContent.includes("Boarding saved"))');
  assert.equal((await f.migration.query('SELECT count(*)::int n FROM safeer.boarding_records')).rows[0].n,1);
- await click('[data-home]');await fill('#driver-incident textarea','Fictional <img src=x onerror=alert(1)> road delay');await submit('#driver-incident');await until('document.querySelectorAll(".driver-incident").length===1');
+ await fill('#driver-incident textarea','Fictional <img src=x onerror=alert(1)> road delay');await submit('#driver-incident');await until('document.querySelectorAll(".driver-incident").length===1');
  assert.equal(await evaluate('Boolean(document.querySelector(".driver-incident img"))'),false);
  for(const theme of ['dark','light'])for(const lang of ['en','ar'])for(const [width,height] of [[1920,1080],[1366,768],[390,844],[320,740]]){
   await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<700});
@@ -38,13 +38,8 @@ try{await identityFixture(async f=>{
  }
  if(await evaluate('document.documentElement.lang')!=='en')await click('[data-lang]');
  await s.time('-1 minute');await click('[data-event=departed]');await until('Boolean(document.querySelector("[data-event=arrived]"))');
- // D89: boarding stays open after departure (passengers join at middle stops) and closes on arrival.
- assert.equal(await evaluate('Boolean(document.querySelector("#driver-scan"))'),true);
- await click('[data-event=arrived]');
- // D122: after the destination only Close trip is left; closing it ends the journey steps.
- await until('document.querySelectorAll("[data-event]").length===1&&Boolean(document.querySelector("[data-event=closed]"))');
- await click('[data-event=closed]');await until('document.querySelectorAll("[data-event]").length===0');
  assert.equal(await evaluate('Boolean(document.querySelector("#driver-scan"))'),false);
+ await click('[data-event=arrived]');await until('document.querySelectorAll("[data-event]").length===0');
  // Disabling a membership removes stale passenger information on the next request.
  await f.migration.query('UPDATE safeer.company_users SET active=false WHERE id=$1',[s.member]);await click('[data-refresh]');await until('document.querySelectorAll("[data-trip]").length===0');
  assert.equal(await evaluate('Boolean(document.querySelector(".driver-detail"))'),false);assert.deepEqual(await evaluate('window.__errors'),[]);

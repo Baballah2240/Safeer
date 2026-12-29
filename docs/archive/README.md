@@ -1,7 +1,5 @@
 # Section archives and source checkpoints
 
-Latest mobile handover: [Codex to Claude, 2026-11-12](MOBILE_HANDOVER_2026-11-12.md). Earlier: [Claude to Codex (D57/D58/D60)](MOBILE_HANDOVER_2026-11-09.md).
-
 Latest login follow-up: [D54 login reliability](LOGIN_RELIABILITY_2026-11-08.md). Source-only checkpoint: archives/Safeer-0.16.0-Login-2026-11-08.zip.
 
 Latest mobile follow-up: [D52 Driver sidebar/fullscreen](MOBILE_FULLSCREEN_2026-11-05.md), source checkpoint archives/Safeer-0.16.0-Mobile-Fullscreen-2026-11-05.zip.
@@ -70,11 +68,3 @@ To continue, extract into a new folder, read docs/CURRENT_STATE.md first, run np
 [Black and brown palette](BLACK_BROWN_2026-11-04.md) records D42 and the matching USB Android patch.
 
 [Sticky liquid-glass headers](STICKY_HEADERS_2026-11-04.md) records D43.
-
-- [Mobile continuation and release verification, 2026-11-09](MOBILE_CONTINUATION_2026-11-09.md).
-
-- [Separate Driver/Booking menus and 0.16.3 update](MOBILE_MENUS_0.16.3_2026-11-09.md).
-
-- [My Trips glass redesign, protected ticket presentation and 0.17.0 release](MY_TRIPS_GLASS_0.17.0_2026-11-10.md).
-
-- [Design system: San Francisco font and one size system for controls (D134)](DESIGN_SYSTEM_2026-11-20.md).

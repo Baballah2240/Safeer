@@ -1,17 +1,5 @@
 # Implemented API contracts
 
-## D89 stop-to-stop journeys
-
-OpenAPI 0.16.0 now has 105 paths / 121 operations. GET/PUT companies/{id}/routes/{rid}/fares read and replace the price list (INVALID_FARES). GET public/trips/{id} and GET companies/{id}/counter/trips/{tid} accept from/to stop indexes; POST public/holds and POST companies/{id}/counter/sales accept fromIndex/toIndex (SEGMENT_NOT_PRICED, INVALID_SEGMENT, both 409/400 as listed). Search results, bookings, staff booking rows, the driver manifest and ticket checks carry fromIndex, toIndex and the stop names; operations trip details carry legs (occupied seats per stretch).
-
-## D87 invoices
-
-OpenAPI 0.16.0 now has 104 paths / 119 operations: POST companies/{id}/invoices (month YYYY-MM), POST companies/{id}/invoices/{iid}/paid (reference) and /void (reason), GET companies/{id}/invoices/{iid}/pdf (lang=en|ar), and the CompanyInvoice schema; GET companies/{id}/billing returns up to 36 invoices. Writes need a Super Administrator, CSRF and the current password. Errors: INVALID_PERIOD (400), INVOICE_PERIOD_OPEN, INVOICE_NO_CONTRACT, INVOICE_EXISTS, INVOICE_CLOSED (409). Public company logos now use Cache-Control: public, no-cache.
-
-## D83 billing, contract and brand endpoints
-
-OpenAPI 0.16.0 now has 100 paths / 115 operations, adding the D82 endpoints: GET/PUT companies/{id}/billing, POST companies/{id}/contracts/{cid}/accept, GET companies/{id}/contracts/{cid}/pdf (lang=en|ar), PUT companies/{id}/branding, GET companies/{id}/branding/logo, GET public/companies/{slug}/brand and /logo, with the BillingPlan, CompanyContract and PublicBrand schemas. CompanyWorkspace gains branding (null until saved) and capabilities.billing.
-
 ## Section 15 health contract
 
 OpenAPI 0.16.0 retains 93 paths / 107 operations. Health adds maintenance.holds and maintenance.retention, each with state disabled/starting/running/ok/failed and nullable lastSuccessAt. The static prototype reports disabled; a real job failure remains visible even when database connectivity succeeds. Database-unavailable health returns safe 503 DATABASE_UNAVAILABLE without SQL/credentials. No business authorization or monetary response changes.
@@ -22,7 +10,7 @@ OpenAPI 0.16.0 retains 93 paths / 107 operations. Health adds maintenance.holds 
 OpenAPI 0.15.0 now has 93 paths / 107 operations. GET public/notice anonymously returns enabled plus translations only when enabled. GET platform/dashboard accepts from/to (at most 31 inclusive UTC dates) and optional nonnegative page; GET/PUT platform/settings require Super Administrator, with currentPassword/version/CSRF on PUT. GET notifications accepts optional bigint-string before cursor; POST notifications/{event}/read accepts an empty object and records only the current user's receipt after a fresh visibility check. Pages contain at most 50 companies/events. Financial amounts and event IDs remain decimal strings. Global reads/notice changes are audited. No passenger details, transaction references, free-text reasons or QR secrets appear in the new projections. See [workflow](../workflows/PLATFORM_ADMINISTRATION.md). Earlier per-section summaries retain their historical counts.
 
 
-Canonical OpenAPI 3.1: [src/contracts/openapi.json](../../src/contracts/openapi.json), version 0.14.0, 88 paths/101 operations. It records implemented operations, request fields, cookies/CSRF, envelopes and response schemas. Requests are strict JSON with an 8 KiB limit, except POST /api/v1/public/holds, which permits a bounded 64 KiB envelope for up to ten Unicode travelers and luggage declarations (D56). PUT /api/v1/companies/:id/branding permits 192 KiB for a logo of up to 96 KB (D82). Proxy and API limits share config/http-limits.json. Responses use {data: ...} or {error:{code,message}}; no SQL, token or password details are logged in errors. Successful one-time credential responses are explicit exceptions intended only for the authorized administrator. D34 applied the existing contracts to the upgraded local runtime without changing operation behavior.
+Canonical OpenAPI 3.1: [src/contracts/openapi.json](../../src/contracts/openapi.json), version 0.14.0, 88 paths/101 operations. It records implemented operations, request fields, cookies/CSRF, envelopes and response schemas. Requests are strict JSON with an 8 KiB limit, except POST /api/v1/public/holds, which permits a bounded 64 KiB envelope for up to ten Unicode travelers and luggage declarations (D56). Proxy and API limits share config/http-limits.json. Responses use {data: ...} or {error:{code,message}}; no SQL, token or password details are logged in errors. Successful one-time credential responses are explicit exceptions intended only for the authorized administrator. D34 applied the existing contracts to the upgraded local runtime without changing operation behavior.
 
 ## Section 02 routes
 
@@ -67,8 +55,8 @@ At the Section 03 handover the schema recorded 27 paths / 31 operations; Section
 | GET, PATCH | /companies/{id} | Scoped workspace/profile/settings; only Super Admin changes approval/slug |
 | POST | /companies/{id}/branches, /companies/{id}/stations | Resource creation in permitted company/branch scope |
 | PATCH | /companies/{id}/branches/{rid}, /companies/{id}/stations/{rid} | Versioned resource edit; immutable ownership and station branch |
-| POST, PATCH | /companies/{id}/members, /companies/{id}/members/{rid} | New local employee / tenant membership and multi-scope assignments; existing identity link is Super Admin-only. Each assignment is {roleId, branchId?, stationId?} or (D73) {permissions[], branchId?, stationId?}: custom permissions kept as the member's personal role (no branch = company, no station = branch), requiring company-wide roles.manage and every permission held company-wide (PRIVILEGE_ESCALATION). A personal role is kept by sending its roleId and cannot be given to anyone else |
-| POST, PATCH | /companies/{id}/roles, /companies/{id}/roles/{rid} | Tenant role create/edit with grant ceiling and last-admin protection; personal roles (workspace roles personal:true) are refused with INVALID_ROLE_SCOPE |
+| POST, PATCH | /companies/{id}/members, /companies/{id}/members/{rid} | New local employee / tenant membership and multi-scope assignments; existing identity link is Super Admin-only |
+| POST, PATCH | /companies/{id}/roles, /companies/{id}/roles/{rid} | Tenant role create/edit with grant ceiling and last-admin protection |
 | POST, DELETE | /companies/{id}/support, /companies/{id}/support/{rid} | Super Admin reasoned 1-24-hour read grant / revocation |
 
 Workspace responses contain only RLS-visible resources and field-level UI capabilities, including which resources may be managed. These capabilities improve the interface; server/database checks remain authoritative on every mutation. Staff creation shows a temporary password once. Company member edits never reset a global identity or its other company access. Audit is the latest 100 permitted events. Complete bounded lists and capacity limits are documented in CURRENT_STATE. No booking/payment endpoints are added.
@@ -112,30 +100,3 @@ GET /driver/trips lists authorized assignments. GET /driver/companies/{cid}/trip
 ## Section 13 financial reports
 
 GET /companies/{id}/finance/options exposes only permitted stations/financial operators. GET /companies/{id}/finance accepts company-local from/to dates (maximum 31 days), optional stationId/employeeId/method, independent page/sessionPage and an optional snapshot asOf timestamp. Responses carry separate currency/method/day/operator/station/trip totals, 75 movement rows and 50 sessions per page with full record counts. POST /companies/{id}/finance/export uses same-origin JSON/CSRF and the same scoped report filters, returning UTF-8 CSV/filename/count/asOf for at most 10,000 movements; larger exports fail instead of truncating. Money fields are integer minor-unit strings to preserve precision. Finance access grants no mutations.
-
-## D64 passenger presentation / 0.17.0
-
-Existing hold-create, device-key booking/current and reference/mobile lookup routes now return departureAt, arrivalAt, timezone, route endpoints, arrival date/time and published stop snapshots. No new HTTP route is needed. Migration 0017 supplies a fixed read-only projection that requires exactly one existing proof. Device-key reads of valid paid tickets on noncancelled trips receive tickets[].qr (size/path) built from the existing opaque credential; raw token fields are removed from API JSON. Lookup remains masked and receives no QR. Refunds/cancellations remove QR presentation. Invalid keys/mobile do not expose schedule or ticket data. No booking key, QR credential, name or phone is put in a new URL or stored by the presentation cache.
-
-## D66 Driver dashboard / Driver 0.18.0
-
-No new HTTP route. Assigned trip replies add timezone. The manifest adds serverNow, boardingOpen, timezone, scheduled stops (nameEn/nameAr/scheduledAt), nullable estimatedArrivalAt and passengers[].bookingReference. No phone, payment proof or QR credential is returned in the manifest. /verify and /board add alreadyBoarded (true only if the boarding existed before this transaction). Existing locking and uniqueness make concurrent/retried board requests idempotent. A valid same-company opaque QR for a different trip returns HTTP 409 TICKET_WRONG_TRIP without passenger/booking details; printed numbers remain selected-trip scoped and return generic TICKET_INVALID for other trips. Existing CSRF/authentication/window/refund/cancellation rules remain. Camera failures and uncertain network results do not authorize boarding locally.
-
-## D67 mobile release discovery
-
-Public read-only GET/HEAD /mobile/releases returns the existing per-app release metadata with Cache-Control: no-store and no credentials. Other methods are rejected. The Driver client validates versions, hash/size and exact canonical Safeer GitHub release URLs before replacing its last known metadata; stale/downgraded/invalid responses are rejected. This endpoint has no account, trip or booking data and performs no installation.
-
-## D70/D75 passenger accounts (Google sign-in)
-
-Routes under /api/v1/passenger. The session is the HttpOnly SameSite=Strict cookie safeer_passenger (path /api/v1/passenger, 30 days); writes need its X-CSRF-Token from GET me and the web Origin.
-
-| Method | Path | Purpose |
-|---|---|---|
-| GET | /google/start?return= | Starts Google OpenID Connect (PKCE S256, nonce, signed 10-minute state cookie) and returns to an allow-listed path; ?signin=unavailable without credentials |
-| GET | /google/callback | The only cross-site GET accepted; verifies the ID token (RS256, issuer, audience, expiry, nonce, verified email), keeps the Google account ID, email and name (not the photo, D75) and opens the session |
-| GET | /me | {account, csrfToken, googleEnabled} |
-| POST | /logout | Ends the session |
-| PUT | /profile | Versioned name, mobile and up to ten travelers |
-| GET | /trips | Bookings linked to the account |
-| POST, DELETE | /bookings, /bookings/{reference} | Link a booking proven by the device key; unlink it |
-| DELETE | /account | Deletes the account, travelers, links and sessions and clears the cookie; bookings stay guest bookings (D75) |

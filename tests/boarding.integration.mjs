@@ -21,58 +21,6 @@ test('reassignment, role revocation and narrow grants cannot leak driver manifes
  assert.equal((await supervisor.c.request(s.base)).status,403);
 }));
 
-test('a replacement bus reissues the saved pass and rejects the old QR',()=>fixture(async(f,s)=>{
- const current=(await f.migration.query('SELECT layout_id,layout_revision,driver_id FROM safeer.trip_assignments WHERE trip_id=$1 AND replaced_at IS NULL',[s.id])).rows[0];
- const key=randomUUID(),client=f.client();
- const hold=ok(await client.request('public/holds','POST',{tripId:s.id,seats:['2'],key,mobile:'0912345678',travelers:[{seat:'2',name:'Fictional Traveler'}]}));
- const bid=(await f.migration.query('SELECT id FROM safeer.bookings WHERE reference=$1',[hold.reference])).rows[0].id;
- ok(await f.admin.request(s.companyBase+'/bookings/'+bid+'/pay','POST',{method:'cash',key:randomUUID()}));
- const saved=()=>client.request('public/holds/'+hold.reference,'GET',undefined,{'X-Booking-Key':key}).then(r=>ok(r,200));
- const [oldPass]=(await saved()).tickets;
- const bus=ok(await f.admin.request(s.companyBase+'/fleet/buses','POST',{code:'B2',registration:'REG B2',layoutId:current.layout_id,layoutRevision:current.layout_revision,active:true,...s.pw})).id;
- const version=(await f.migration.query('SELECT version FROM safeer.trips WHERE id=$1',[s.id])).rows[0].version;
- ok(await f.admin.request(s.path+'/'+s.id+'/assignment','POST',{busId:bus,driverId:current.driver_id,version,reason:'Fictional breakdown',...s.pw}));
- const [newPass]=(await saved()).tickets;
- assert.equal(newPass.seat,oldPass.seat);
- assert.equal(newPass.number,oldPass.number);
- assert.notEqual(decode(newPass.qr),decode(oldPass.qr));
- await s.time();
- assert.equal((await s.driver.c.request(s.base+'/verify','POST',{token:decode(oldPass.qr)})).error.code,'TICKET_INVALID');
- assert.equal(ok(await s.driver.c.request(s.base+'/board','POST',{token:decode(newPass.qr)})).seat,newPass.seat);
-}));
-
-test('location is writable by the assigned active driver and visible only to the designated owner',()=>fixture(async(f,s)=>{
- const owner=await staff(f,{...s,base:s.companyBase},['company.trips.read']);
- const reader=await staff(f,{...s,base:s.companyBase},['company.trips.read']);
- const login=ok(await owner.c.request('auth/me'),200).login;
- const member=(await f.migration.query('SELECT m.id FROM safeer.company_users m JOIN safeer.users u ON u.id=m.user_id WHERE m.company_id=$1 AND u.normalized_login=$2',[s.cid,login])).rows[0].id;
- const ownerPath=s.path+'/location-owner',details=s.path+'/'+s.id;
- const point={latitude:15.5,longitude:32.5};
- assert.equal((await reader.c.request(ownerPath,'PUT',{memberId:member,currentPassword:reader.pass})).status,403);
- ok(await f.admin.request(ownerPath,'PUT',{memberId:member,currentPassword:f.password}),200);
- assert.equal((await s.driver.c.request(s.base+'/location','POST',point)).status,403);
- await s.time('-1 minute');
- ok(await s.driver.c.request(s.base+'/events','POST',{event:'departed'}));
- assert.equal((await reader.c.request(s.base+'/location','POST',point)).status,403);
- assert.equal((await s.driver.c.request(s.base+'/location','POST',{...point,latitude:91})).status,400);
- ok(await s.driver.c.request(s.base+'/location','POST',point));
- const visible=ok(await owner.c.request(details),200).location;
- assert.equal(visible.latitude,point.latitude);
- assert.equal(visible.longitude,point.longitude);
- assert.ok(visible.observedAt);
- assert.equal(ok(await reader.c.request(details),200).location,null);
- assert.equal(ok(await f.admin.request(details),200).location,null);
- await f.migration.query('UPDATE safeer.company_users SET active=false WHERE company_id=$1 AND id=$2',[s.cid,s.member]);
- assert.deepEqual(ok(await owner.c.request(details),200).location,{});
- assert.equal((await s.driver.c.request(s.base+'/location','POST',point)).status,403);
- await f.migration.query('UPDATE safeer.company_users SET active=true WHERE company_id=$1 AND id=$2',[s.cid,s.member]);
- assert.deepEqual(ok(await owner.c.request(details),200).location,{});
- ok(await s.driver.c.request(s.base+'/location','POST',point));
- ok(await s.driver.c.request(s.base+'/events','POST',{event:'arrived'}));
- assert.deepEqual(ok(await owner.c.request(details),200).location,{});
- assert.equal((await s.driver.c.request(s.base+'/location','POST',point)).status,403);
-}));
-
 test('ticket QR is opaque, independently readable and identical on copy prints',()=>fixture(async(f,s)=>{
  assert.equal(decode(s.code.qr),s.code.token);assert.match(s.code.token,/^TQ[0-9a-f]{64}$/);
  const second=ok(await f.admin.request(`${s.base.replace('driver/','').split('/trips/')[0]}/bookings/${s.p.bid}/print`,'POST',{document:'tickets'}));
@@ -83,8 +31,6 @@ test('ticket QR is opaque, independently readable and identical on copy prints',
 test('drivers see only current assigned trips and a minimal manifest; revocations take effect immediately',()=>fixture(async(f,s)=>{
  assert.equal(ok(await s.driver.c.request('driver/trips'),200).items.length,1);
  const unrelated=await staff(f,{...s,base:s.companyBase},['company.driver.operate']);assert.deepEqual(ok(await unrelated.c.request('driver/trips'),200).items,[]);
- // D131: a manager who may manage every journey still sees only trips assigned to them in the driver app, but can open this one.
- const manager=await staff(f,{...s,base:s.companyBase},['company.journeys.manage']);assert.deepEqual(ok(await manager.c.request('driver/trips'),200).items,[]);assert.equal((await manager.c.request(s.base)).status,200);
  assert.equal((await unrelated.c.request(s.base)).status,403);
  const m=ok(await s.driver.c.request(s.base),200);assert.equal(m.passengers[0].name,'Fictional Traveler 1');
  assert.equal(JSON.stringify(m).includes('0912345678'),false);assert.equal(m.passengers[0].mobile,undefined);

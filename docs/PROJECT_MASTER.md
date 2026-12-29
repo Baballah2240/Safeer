@@ -1,14 +1,5 @@
 # Safeer / Sudan Transport - project master
 
-## 2026-12-05 - Company transfer checkout
-
-Company checkout supports station cash and direct bank transfer with delegated manual review. See [Company bank transfers](workflows/COMPANY_TRANSFERS.md).
-
-
-## Driver Trip Dashboard - D66, 2026-11-10
-
-D66 adds the Driver Option B Trip Dashboard and signed Driver 0.18.0/18000 download. Booking stays on 0.17.0/17000. Assigned-trip operations, money policy and D59 shipments are preserved. See [D66 handover](archive/DRIVER_TRIP_DASHBOARD_0.18.0_2026-11-10.md).
-
 ## Audit remediation - D56, 2026-11-09
 
 The audit source fixes preserve newest-search ordering and unfinished search fields, restore the above-sidebar toggle with immediate keyboard state and clipped animation overflow, publish the owner-approved support contact, and permit a bounded 64 KiB payload only for creating public group bookings (other endpoints remain 8 KiB). The Android error screen distinguishes hosted HTTPS from USB; local patch .6/16006 is built/linted/saved. Hosted owner recovery now supports a non-superuser migration owner with explicit confirmation, duplicate-email rollback, session revocation and audit. Complete browser release gating and PostgreSQL 16 CI are added. No schema, financial policy, role grants or real account credentials are changed. See [D56 handover](archive/AUDIT_REMEDIATION_2026-11-09.md) for measured results and outstanding deployment/device verification.
@@ -206,20 +197,3 @@ Completed and verified in source: counter sessions, payments, walk-in sales, tic
 ## Section 11 implementation
 
 Completed and verified in source: traveler luggage declarations, bag registration, QR tags, tracking, problems and collection. There is no allowance or fee, and no camera scanning. The real local database has not been upgraded yet; see the owner step in [Section 11](archive/SECTION_11_LUGGAGE.md).
-
-## 2026-11-09 - D61 luggage operations follow-up
-
-The owner selected improvement of the existing Section 11 workflow. Core registration, paid-ticket checks, one-time QR tags/replacement, custody transitions, exceptions and verified collection are implemented, not future prototype work. This follow-up adds fresh-search loading safety, explicit refresh, guidance at the 50-row display bound and a permanent-loss warning for missing-bag resolution. Existing permissions, privacy, refund rules and database schema are unchanged. See [the operational plan](workflows/LUGGAGE_IMPROVEMENT_2026-11-09.md) for responsibilities, acceptance gates and deferred work.
-
-## 2026-11-09 - Mobile menus and update (D63)
-
-D63 refines each app around its own task: Driver trips/boarding versus passenger search/reservations. Separate packages, start pages and authority remain intact; the owner authorizes a public 0.16.3 APK release. See [the release handover](archive/MOBILE_MENUS_0.16.3_2026-11-09.md).
-
-## 2026-11-10 - My Trips glass redesign (D64)
-
-The owner-approved My Trips redesign keeps Safeer, its vanilla web/Nest/PostgreSQL stack and existing booking routes. Device-owned paid tickets have genuine QR presentation; weaker reference/mobile recovery remains masked and QR-free. Driver stays a separate workflow and package. See [the design/release handover](archive/MY_TRIPS_GLASS_0.17.0_2026-11-10.md).
-
-
-### D147
-
-D147 keeps cash at the company ticket window and adds Bankak receipt submission and staff verification.

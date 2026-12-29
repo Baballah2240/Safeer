@@ -13,37 +13,28 @@ try{await identityFixture(async f=>{
  apiOrigin=f.api.origin;const s=await boardingSetup(f);browser=await chrome(mkdtempSync(join(tmpdir(),'safeer-driver-menu-')));
  const {send,evaluate,until}=browser;await send('Page.enable');await send('Network.enable');
  await send('Page.addScriptToEvaluateOnNewDocument',{source:'window.__errors=[];addEventListener("error",e=>__errors.push(e.message));addEventListener("unhandledrejection",e=>__errors.push(String(e.reason)));'});
- const click=async s=>{await until(`Boolean(document.querySelector(${JSON.stringify(s)}))`);return evaluate(`document.querySelector(${JSON.stringify(s)}).click()`);};
+ const click=s=>evaluate(`document.querySelector(${JSON.stringify(s)}).click()`);
  let layouts=0;
  for(const signedIn of [false,true]){
   await send('Network.clearBrowserCookies');if(signedIn){const value=s.driver.c.cookie,i=value.indexOf('=');await send('Network.setCookie',{name:value.slice(0,i),value:value.slice(i+1),url:web.origin,httpOnly:true,sameSite:'Strict'});}
-  for(const lang of ['en','ar'])for(const theme of ['dark','light'])for(const [width,height] of [[1920,1080],[1366,768],[390,844],[320,740],[568,320]]){
+  for(const lang of ['en','ar'])for(const theme of ['dark','light'])for(const [width,height] of [[1920,1080],[1366,768],[390,844],[320,740]]){
    const label=`${signedIn}/${lang}/${theme}/${width}`;
    await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<700});
    await send('Page.navigate',{url:web.origin+'/driver?lang='+lang});await until(`Boolean(document.querySelector('${signedIn?'[data-trip]':'#driver-login'}'))`);
-   // Menu preservation is checked after startup settles; login.browser covers drafts during startup.
-   if(!signedIn)await until('document.querySelector("#driver-login")?.getAttribute("aria-busy")==="false"');
-   if(signedIn){await click('[data-trip]');await until('Boolean(document.querySelector("#driver-incident button:not(:disabled)"))');}
+   if(signedIn){await click('[data-trip]');await until('Boolean(document.querySelector("#driver-incident"))');}
    const field=signedIn?'#driver-incident textarea':'#driver-login [name=login]',value=signedIn?'Fictional unsaved incident':'fictional@example.test';
    await evaluate(`window.__field=document.querySelector('${field}');__field.value='${value}';__field.dispatchEvent(new Event('input',{bubbles:true}));`);
-   await click('#driver-menu-toggle');await evaluate('document.getAnimations().filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)).forEach(a=>a.finish())');assert.ok(await evaluate('document.querySelector("#driver-menu").contains(document.activeElement)'),label+' focus');
+   await click('#driver-menu-toggle');assert.ok(await evaluate('document.querySelector("#driver-menu").contains(document.activeElement)'),label+' focus');
    await evaluate(`document.querySelector('${field}').focus()`);assert.ok(await evaluate(`!document.activeElement.matches('${field}')`),label+' inert background');
-   assert.equal(await evaluate('document.querySelector("#driver-menu").dataset.appFlavor'),'driver',label+' separate app identity');
-   assert.ok(await evaluate('document.documentElement.classList.contains("app-drawer-open")'),label+' background scroll locked');
-   assert.ok(await evaluate('document.querySelector("#driver-menu-close").getBoundingClientRect().width>=44'),label+' close touch target');
-   assert.equal(await evaluate('document.querySelectorAll("#driver-menu nav,#driver-menu a,#driver-menu .drawer-intro,#driver-menu .drawer-user").length'),0,label+' sidebar contains no extra sections');
-   assert.ok(await evaluate('Boolean(document.querySelector("#driver-settings"))&&Boolean(document.querySelector("#driver-menu .drawer-version")?.textContent)'),label+' Settings and version remain');
-   await evaluate('document.getAnimations().filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)).forEach(a=>a.finish())');
-   if(width===390&&lang==='en')writeFileSync(join(shots,'modern-'+theme+'-'+signedIn+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
-   if(await evaluate('document.documentElement.dataset.theme')!==theme)await click('[data-theme-toggle]');
+   await click('#driver-settings summary');if(await evaluate('document.documentElement.dataset.theme')!==theme)await click('[data-theme-toggle]');
    await evaluate('document.getAnimations().forEach(a=>a.finish())');assert.ok(await evaluate('(()=>{const d=document.querySelector("#driver-menu"),r=d.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&d.scrollWidth<=d.clientWidth+1&&r.height<=innerHeight+1;})()'),label+' drawer fits');
-   assert.equal(await evaluate('Boolean(document.querySelector(".driver-main-actions [data-refresh]"))'),signedIn,label+' refresh access');
+   assert.equal(await evaluate('Boolean(document.querySelector("#driver-menu [data-refresh]"))'),signedIn,label+' refresh access');
    if(width===390||width===1366)writeFileSync(join(shots,`${signedIn}-${theme}-${lang}-${width}.png`),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
    await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
    await until('!document.querySelector("#driver-menu").open&&document.activeElement.id==="driver-menu-toggle"');
    assert.ok(await evaluate(`document.querySelector('${field}')===window.__field&&__field.value==='${value}'`),label+' draft preserved');
    await click('#driver-menu-toggle');await click('[data-lang]');
-   assert.ok(await evaluate('document.querySelector("#driver-menu").open&&Boolean(document.querySelector("#driver-settings"))'),label+' language keeps settings');
+   assert.ok(await evaluate('document.querySelector("#driver-menu").open&&document.querySelector("#driver-settings").open'),label+' language keeps settings');
    assert.equal(await evaluate('document.documentElement.dir'),lang==='en'?'rtl':'ltr');
    if(signedIn)assert.equal(await evaluate('document.querySelector("#driver-incident textarea").value'),value,label+' incident survives language');
    await click('#driver-menu-close');await until('!document.querySelector("#driver-menu").open');

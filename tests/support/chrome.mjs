@@ -2,10 +2,10 @@ import {spawn} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 
-export async function chrome(directory,extraArgs=[]) {
+export async function chrome(directory) {
   const executable = process.env.CHROME_EXE || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome');
   if (!existsSync(executable)) throw Error('Set CHROME_EXE to a local Chrome/Chromium binary.');
-  const processHandle = spawn(executable, ['--headless=new', ...extraArgs, '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-pipe', '--user-data-dir=' + join(directory, 'profile'), 'about:blank'], {windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe']});
+  const processHandle = spawn(executable, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-pipe', '--user-data-dir=' + join(directory, 'profile'), 'about:blank'], {windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe']});
   let sequence = 0, buffer = '', sessionId;
   const pending = new Map();
   const fail = error => { for (const task of pending.values()) task.reject(error); pending.clear(); };
@@ -23,7 +23,7 @@ export async function chrome(directory,extraArgs=[]) {
     }
   });
   const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const id = ++sequence, timer = setTimeout(() => { pending.delete(id); reject(Error('Chrome timeout: ' + method)); }, method === 'Target.createTarget' ? 30000 : 10000); // D128: opening the first tab on a cold CI machine can be slow
+    const id = ++sequence, timer = setTimeout(() => { pending.delete(id); reject(Error('Chrome timeout: ' + method)); }, 10000);
     pending.set(id, {resolve: value => { clearTimeout(timer); resolve(value); }, reject: error => { clearTimeout(timer); reject(error); }});
     processHandle.stdio[3].write(JSON.stringify({id, method, params, ...(sessionId ? {sessionId} : {})}) + '\0');
   });
@@ -36,8 +36,7 @@ export async function chrome(directory,extraArgs=[]) {
     });
   };
   try {
-    // D131: a cold CI machine sometimes misses the first tab; try once more before failing.
-    const target = await send('Target.createTarget', {url: 'about:blank'}).catch(() => send('Target.createTarget', {url: 'about:blank'}));
+    const target = await send('Target.createTarget', {url: 'about:blank'});
     sessionId = (await send('Target.attachToTarget', {targetId: target.targetId, flatten: true})).sessionId;
   } catch (error) { await close(); throw error; }
   const evaluate = async expression => {
@@ -45,16 +44,9 @@ export async function chrome(directory,extraArgs=[]) {
     if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
     return result.result.value;
   };
-  // D128: waits up to `timeout` ms (callers pass longer limits for slow steps). An error while the page is
-  // still loading (no body yet, context replaced by a navigation) counts as "not yet"; the last one is reported.
-  const until = async (expression, timeout = 10000) => {
-    const end = Date.now() + timeout;
-    let last;
-    do {
-      try { if (await evaluate(expression)) return; last = undefined; } catch (error) { last = error; }
-      await new Promise(resolve => setTimeout(resolve, 100));
-    } while (Date.now() < end);
-    throw Error('Browser condition timed out: ' + expression + (last ? ' (last error: ' + last.message + ')' : ''));
+  const until = async expression => {
+    for (let index = 0; index < 100; index++) { if (await evaluate(expression)) return; await new Promise(resolve => setTimeout(resolve, 100)); }
+    throw Error('Browser condition timed out: ' + expression);
   };
   return {send, evaluate, until, close};
 }

@@ -25,7 +25,6 @@ try{await identityFixture(async f=>{
  need(await f.admin.request(base+'/public-profile','PUT',{listed:true,aboutEn:'',aboutAr:'',phone:'+249 900 000 000',version:0,...pw}));
  await send('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
  // A passenger finds the trip and opens its seat map with no account.
- const lightTheme=(await send('Page.addScriptToEvaluateOnNewDocument',{source:"localStorage.setItem('safeer.theme','light');"})).identifier;
  await send('Page.navigate',{url:web.origin+'/marketplace'});await until('Boolean(document.querySelector(".market-book"))');assert.ok(await evaluate('document.querySelector(".market-trip").textContent.includes("16 seats left")'));
  await click('.market-book');await until(`Boolean(document.querySelector('${seat(1)}'))`);assert.equal(await evaluate('location.pathname'),'/trip/'+id);
  assert.equal(await evaluate('document.querySelector("#market-hold").disabled'),true,'Nothing can be held before choosing a seat.');
@@ -38,20 +37,6 @@ try{await identityFixture(async f=>{
  assert.equal(await evaluate(`document.querySelector('${seat(2)}').disabled`),true);assert.equal(await evaluate(`document.querySelector('${seat(1)}').getAttribute('aria-pressed')`),'true','Seats still free stay selected.');
  assert.equal(await evaluate('location.pathname'),'/trip/'+id);
  // The hold shows a reference and a countdown based on the server's time.
- const states=await evaluate(`(()=>{
-  const styles=selector=>getComputedStyle(document.querySelector(selector));
-  const equal=(seat,legend)=>['backgroundColor','backgroundImage','borderTopColor']
-   .every(property=>styles(seat)[property]===styles(legend)[property]);
-  return [equal('[data-seat="1"]','.market-legend .selected'),
-   equal('[data-seat="2"]','.market-legend .taken'),
-   equal('[data-seat="3"]','.market-legend i:not([class])'),
-   getComputedStyle(document.querySelector('[data-seat="1"]'),'::after').content!=='none',
-   document.querySelector('[data-seat="2"]').getAttribute('aria-label').includes('Taken')];
- })()`);
- assert.deepEqual(states,[true,true,true,true,true],'Light seat states match the legend and announce taken seats.');
- await evaluate('document.getAnimations().forEach(animation=>animation.finish())');
- writeFileSync(join(shots,'booking-seat-card-light.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
- await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:lightTheme});
  // The first reply is lost after the server has committed: the page must keep the key and recover that same hold, not call the seat taken.
  await evaluate(`(()=>{const real=window.fetch;window.fetch=async(url,init)=>{if(String(url).endsWith('/public/holds')&&!window.__lost){window.__lost=1;await real(url,init);throw new TypeError('lost reply');}return real(url,init);};})()`);
  assert.equal(await evaluate(`document.querySelector('[data-name-seat="1"]').value`),'Fictional Traveler 1','Typed details survive a refused hold.');assert.equal(await evaluate('document.querySelector("#market-mobile").value'),'0912345678');
@@ -64,7 +49,7 @@ try{await identityFixture(async f=>{
  assert.ok(await evaluate('document.body.textContent.includes("Fictional Traveler 1")&&document.body.textContent.includes("+249912345678")'),'The device that booked sees its details.');
  assert.equal(await evaluate('JSON.stringify(Object.entries(localStorage)).includes("Fictional")||JSON.stringify(Object.entries(localStorage)).includes("912345678")'),false,'No names or numbers are saved in the browser.');
  const first=await evaluate('document.querySelector("#market-timer").textContent');assert.match(first,/^(29|30):\d\d$/);await until(`document.querySelector("#market-timer").textContent!==${JSON.stringify(first)}`);
- assert.equal(await evaluate('Boolean(document.querySelector("#market-details, #market-mobile, [data-name-seat], input[autocomplete=tel], input[autocomplete=name]"))'),false,'The held booking does not ask travelers to re-enter their details.');
+ assert.equal(await evaluate('Boolean(document.querySelector("input"))'),false,'No personal details are requested.');
  // Reloading keeps the hold on this device. Another browser with only the reference gets nothing.
  await send('Page.reload');await until('Boolean(document.querySelector(".market-reference"))');assert.equal(await evaluate('document.querySelector(".market-reference").textContent'),reference);
  assert.equal((await f.client().request('public/holds/'+reference,'GET',undefined,{'X-Booking-Key':crypto.randomUUID()})).status,404);
@@ -101,28 +86,5 @@ try{await identityFixture(async f=>{
   writeFileSync(join(shots,`${theme}-${lang}-${name}-${width}.png`),Buffer.from((await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
   assert.deepEqual(await evaluate('window.__errors'),[],`${theme}/${lang}/${name}/${width}`);
  }}}
- // On a phone, find and reserve the direct international departure through the public UI.
- const company=need(await f.admin.request(base)).company;
- need(await f.admin.request(base,'PATCH',{...company,id:undefined,operatingCountries:['EG'],...pw}));
- need(await f.admin.request('platform/countries/EG','PUT',{cityCreationOpen:true,notes:'',version:1,...pw}));
- const cairo=need(await f.admin.request('cities','POST',{
-  code:'CAI',nameEn:'Cairo',nameAr:'Cairo',countryCode:'EG',active:true,...pw,
- })).id;
- const crossRoute=need(await f.admin.request(base+'/routes','POST',{
-  code:'CROSS',nameEn:'Khartoum to Cairo',nameAr:'Khartoum to Cairo',active:true,stops:[{cityId:cities[0]},{cityId:cairo}],...pw,
- })).id;
- const cross=need(await f.admin.request(base+'/trips','POST',{
-  routeId:crossRoute,dates:[day(10)],time:'07:00',offsets:[0,720],fareMinor:350000,...pw,
- })).ids[0];
- need(await f.admin.request(`${base}/trips/${cross}/assignment`,'POST',{busId:bus,driverId:driver,version:1,...pw}));
- need(await f.admin.request(`${base}/trips/${cross}/publish`,'POST',{version:2,...pw}));
- await send('Page.navigate',{url:web.origin+'/marketplace?lang=en&from=KRT&to=CAI&date='+day(10)});
- await until('document.querySelectorAll(".market-book").length===1&&document.body.textContent.includes("Cairo")');
- await click('.market-book');await until(`Boolean(document.querySelector('${seat(1)}'))`);
- assert.equal(await evaluate('location.pathname'),'/trip/'+cross);
- await click(seat(1));await typeDetails();await fill('#market-mobile','+201012345678');
- await click('#market-hold');await until('Boolean(document.querySelector(".market-reference"))');
- assert.ok(await evaluate('document.body.textContent.includes("+201012345678")'));
- assert.deepEqual(await evaluate('window.__errors'),[]);
  console.log(`Section 08 ${built?'built':'source'} browser passed: seat selection, a seat lost to another passenger, hold reference and server-timed countdown, reload, staff view and release, passenger release, other-device refusal, 48 bilingual/theme/layout combinations and no browser or security-policy errors.`);
 },{webOrigin:web.origin});}finally{await browser?.close();await web.close();}

@@ -1,26 +1,5 @@
 # Database schema and migration status
 
-## 2026-12-05 - Company transfer checkout
-
-Migration 0054 adds versioned receiving destinations, founding owner records, and scoped transfer reviewer grants. Proofs reference the destination revision, and posting reuses the payment and ticket ledger.
-
-
-## Counter trips by day - D72, migration 0022, 2026-11-12
-
-Append-only migration 0022_counter_trip_day.sql adds the read-only SECURITY DEFINER projection safeer.counter_trips(uuid,date) with a fixed search_path and no PUBLIC execute: the same fields and company.ticketing.operate check as the counter overview's trip list, for published future departures on one company-local day (at most 100). The runtime role receives EXECUTE through grantIdentityRuntime and the reviewed function list in config/database-security.json. No table, constraint, RLS policy or data change. Company time-zone names are now also checked against pg_timezone_names by the API before they are saved.
-
-## Driver Trip Dashboard - D66, 2026-11-10
-
-Append-only migration 0019_driver_dashboard.sql extends the private manifest core with authorized booking references, timezone, boarding availability and scheduled stops. The existing shipments wrapper is retained. driver_verify adds alreadyBoarded under the existing lock/unique record; same-company opaque QR can return TICKET_WRONG_TRIP without passenger details. No tables or financial rules change. See [D66 handover](archive/DRIVER_TRIP_DASHBOARD_0.18.0_2026-11-10.md).
-
-## Operations projections - D65, migration 0018, 2026-11-10
-
-Read-only functions operations_trip_status(trips), operations_today(uuid,date) and operations_trip(uuid,uuid) with fixed search_path and no PUBLIC execution; the last two are granted to the runtime role. Index trips_company_departure. No tables or existing data change.
-
-## Shipments - D59, migration 0016, 2026-11-09
-
-Tables (RLS, no direct runtime privileges): shipment_prices, shipments, shipment_items, shipment_tags (QR hash only), shipment_events, shipment_exceptions, shipment_payments. Functions: shipment_options, shipment_price_save, shipment_create, shipment_find, shipment_tag, shipment_move, shipment_deliver, shipment_return, shipment_report, shipment_resolve, public_shipment. session_totals, finance_movements, finance_report and platform_dashboard include shipment_payments. erase_due_passenger_data and driver_manifest wrap their previous versions (renamed *_before_shipments and revoked from the runtime role). document_sequences adds shipment and shipment_tag; receipts share the receipt sequence. A guard trigger keeps history append-only and erased details erased.
-
 ## Audit remediation - D56, 2026-11-09
 
 The audit source fixes preserve newest-search ordering and unfinished search fields, restore the above-sidebar toggle with immediate keyboard state and clipped animation overflow, publish the owner-approved support contact, and permit a bounded 64 KiB payload only for creating public group bookings (other endpoints remain 8 KiB). The Android error screen distinguishes hosted HTTPS from USB; local patch .6/16006 is built/linted/saved. Hosted owner recovery now supports a non-superuser migration owner with explicit confirmation, duplicate-email rollback, session revocation and audit. Complete browser release gating and PostgreSQL 16 CI are added. No schema, financial policy, role grants or real account credentials are changed. See [D56 handover](archive/AUDIT_REMEDIATION_2026-11-09.md) for measured results and outstanding deployment/device verification.
@@ -340,24 +319,3 @@ Migration 0012 adds ticket_credentials (same-company ticket FK, stable opaque QR
 ## Section 13 financial projections
 
 Migration 0013_finance.sql adds company.finance.read, finance_movements/report/options/audit functions and posting/opening-time indexes on existing financial tables. It adds no tables: the current schema remains 53 application tables/45 RLS tables. Runtime gets only the report/options/audit entry points; no financial table grants or raw movement helper grant. Amounts are integer minor-unit strings in API results. Projections scope by each cash session station, preserve company-local posting dates, separate currencies, snapshot pagination and full-lifetime cash-session calculations.
-
-## 2026-11-09 - D61 luggage operations follow-up
-
-The owner selected improvement of the existing Section 11 workflow. Core registration, paid-ticket checks, one-time QR tags/replacement, custody transitions, exceptions and verified collection are implemented, not future prototype work. This follow-up adds fresh-search loading safety, explicit refresh, guidance at the 50-row display bound and a permanent-loss warning for missing-bag resolution. Existing permissions, privacy, refund rules and database schema are unchanged. See [the operational plan](workflows/LUGGAGE_IMPROVEMENT_2026-11-09.md) for responsibilities, acceptance gates and deferred work.
-
-## 2026-11-09 - Mobile menus and update (D63)
-
-D63 changes no table, migration, runtime grant or financial rule. The isolated release excludes unrelated shipment work. Driver and Booking remain distinct Android packages with shared authenticated server boundaries. See [the release handover](archive/MOBILE_MENUS_0.16.3_2026-11-09.md).
-
-## 2026-11-10 - My Trips glass redesign (D64)
-
-Migration 0017_passenger_presentation.sql adds one fixed, read-only SECURITY DEFINER function with search_path=pg_catalog and revoked PUBLIC execute. Exactly one existing proof is required. It returns booked stop/timezone/timestamp snapshots; only strong device-key reads of valid paid, noncancelled tickets receive existing QR credentials for server-side vector encoding. It changes no table or business record; reviewed runtime grants/security catalog are extended. See [the design/release handover](archive/MY_TRIPS_GLASS_0.17.0_2026-11-10.md).
-
-Migration 0020_passenger_accounts.sql (D68) adds passenger_accounts (unique provider+subject, email, chosen name, optional https picture and international mobile, version), passenger_sessions (hashed token, expiry, revocation, cascade on account delete), passenger_travelers (at most ten per account) and passenger_booking_links (one owner per booking, same-company booking FK). All four have forced RLS and no direct runtime privileges. Runtime functions: passenger_sign_in, passenger_me, passenger_sign_out, passenger_save_profile, passenger_link_booking (requires the booking device-key hash), passenger_unlink_booking, passenger_trips (reuses passenger_booking) and passenger_delete_account. Bookings are never altered.
-
-Migration 0021_member_contact.sql (D69) adds nullable company_users.phone (international +digits form) and company_users.job_title (1-80 non-blank characters). Existing memberships are unchanged; RLS, grants and assignments are unaffected.
-
-
-### D147
-
-Migration 0046 adds private passenger_payment_choices records and the company bankak_review policy.

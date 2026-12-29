@@ -1,220 +1,16 @@
 # Decisions
 
-## Shared cream, green and orange palette ? 2026-12-05
+## 2026-12-11 - Safeer front-bus logo revision
 
-Website, Flutter Passenger and Flutter Driver use the existing warm Safeer brand in an approximate 60/30/10 hierarchy: cream and sand for most surfaces, deep green for navigation and supporting elements, burnt orange for primary actions with lighter orange accents. Dark mode uses charcoal-green surfaces. White remains on high-contrast labels and QR quiet zones.
+D63: The owner supplies a new Safeer logo reference and replaces D62's side-view bus treatment with a forward-facing white bus, circular route arc, swept orange/white road mark, white "Safeer" wordmark and deep navy rounded-square field. Preserve the flat vector style and #063B78/#FF8500/#FFFFFF palette; omit photographic mockups, shadows and dimensional effects. Replace the logo consistently in the shared website, Android and iOS Driver/Booking apps, and regenerate the Arabic introduction PDF. Set the next native build version to 0.16.5/16500. Keep separate app identities, business behavior, existing unrelated changes and publishing boundaries; commit only the approved brand update and its required source assets/docs.
 
-## 2026-11-17 - Notifications panel and detail privacy
+## 2026-12-11 - Safeer Express brand rollout
 
-D100: The owner asked for Notifications as a panel, not a full page. Notification details keep to the D14 rule that the feed points to records without copying private contents: no amounts or free-text notes; staff open the record for those. Notifications cannot be deleted: they are shared, audited events; Mark read hides them from Unread.
+D62: The owner approves the new Safeer Express logo (deep navy #063B78, orange #FF8500 and white; front-side passenger bus, orange motion arc/speed lines and exact Safeer wordmark) for every Safeer app. Use the full logo in the shared web brand and introductory PDF; use the simplified mark/full wordmark where platform launcher constraints require. Carry the branding consistently through both Booking and Driver Android/iOS apps, preserving their separate package IDs, routes and behavior. Commit only this approved Safeer branding work and its required D61 release-preparation files; leave unrelated existing changes and untracked data untouched. Do not submit or publish apps.
 
-## 2026-11-16 - Staff alerts
+## 2026-12-11 - App Store preparation and iOS clients
 
-D98: The owner asked for an unread badge as a button beside the sidebar button, a live pop-up for staff, the missing staff events, and a plan for passenger alerts (trip canceled, parcel arrived) by SMS or app push. The browser asks for a light unread count every 30 seconds instead of keeping a live connection, so it works through the current hosting without new infrastructure. A trip near departure without a driver is not an event yet because it needs a scheduled check.
-
-## 2026-11-16 - Company sidebar groups
-
-D95: The owner asked for the sidebar in sections with dropdowns, a Settings button in the company, and each company's sidebar limited to the person's access there. Sections are still filtered by the person's permissions in the open company (no new permission rules); grouping and open/closed state are display only.
-
-## 2026-11-16 - Staff list pages
-
-D94: The owner asked for an admin list layout (page header, filter bar, filter chips, data table, pagination) in the staff workspace only, not the booking side and not the mobile apps. It is applied to Shipments and Bookings with client-side filtering of the loaded rows; server-side date and status filters and Luggage are not part of this change.
-
-## 2026-11-16 - Counter work in Sessions and proof of bank transfers
-
-D93: The owner asked for the counter to open directly in Sessions (sell, change and take payment there), a photo or upload as proof for every bank transfer, and Station to show only station information that can be edited.
-1. Sessions holds everything a cashier does; Station holds the stations and their counters.
-2. A bank transfer is refused without a proof image. The image is stored in the database (bytea, at most 384 KB after the device shrinks it) in the same transaction as the payment, so there is never a transfer without its proof. Mobile wallet payments need only their reference, as before.
-3. Only staff who may read bookings or work the counter can open a proof.
-
-## 2026-11-15 - Trip times in hours and seat holds
-
-D90: The owner asked to enter each trip's expected time in hours and the booking (seat hold before payment) time in hours, at most 3 hours.
-1. Stop times are entered in hours with quarter-hour steps and stored in minutes as before; the last stop is the expected trip time.
-2. Each trip may set its own hold of 1, 2 or 3 hours (trips.hold_minutes); without one it uses the company default. No hold lasts more than 3 hours: safeer.trip_hold_minutes caps it, existing company defaults above 180 minutes were lowered, and the company setting now allows 5-180 minutes.
-3. The Flutter apps 0.20.0 send the journey's stops with the seat map and the hold, so a part-route search is booked at its own price; before this an app booking of a part-route result would have booked the whole trip.
-
-## 2026-11-15 - Stop-to-stop journeys
-
-D89: The owner asked for picking up and dropping off passengers between stops, priced by a price list.
-1. Prices: route_fares holds one price per (from stop, to stop) of a route, set by route managers (Routes > Prices between stops). The whole route always uses the trip's own fare. A journey without a price is not sold (SEGMENT_NOT_PRICED). Prices are in the trip's currency. Saving a route with different stops clears its price list, and safeer.segment_fare only prices a trip whose stop snapshot still matches the route, so an edited route never prices an old trip wrongly.
-2. Seats: bookings store the journey as the seat allocation range [from,to) (D11). Holds check overlap on that range only, so a seat freed at a middle stop is sold again; the existing exclusion constraint still refuses overlapping journeys. The booking's fare is the journey price at the time of the hold.
-3. Search and pages: public_trip_rows matches a trip when it stops at the origin and later at the destination (first match after the origin) and that journey has a price; times, duration, price and seats left are for that journey; public_cities lists every stop city. The trip page (?from=&to=) offers Board at / Get off at, limited to priced journeys.
-4. Counter: counter_trip and counter_sale take the stops the same way; the clerk picks them before the seats.
-5. Driver and operations: the manifest and ticket checks name where each passenger boards and gets off. After departure, boarding stays open until arrival when passengers board at later stops; tickets boarding at the first stop are refused once the bus has left. Operations shows the occupied seats on each stretch.
-6. Old function signatures stay and book the whole trip, so the published passenger app keeps working unchanged.
-
-## 2026-11-15 - Monthly invoices
-
-D87: The D82 contract promised a monthly invoice with the fee and commission; the owner asked to add it and to close the D86 review gaps.
-1. Amounts come from the database: safeer.invoice_issue (Super Administrator only) uses the newest accepted contract that has started by the end of the month, sums payments plus shipment payments minus refunds in the contract currency over the UTC calendar month (the platform dashboard's definition), and charges commission = round half up(max(net,0) x bps / 10000) plus the full monthly fee. Payments in other currencies are not commissioned. Only finished months can be invoiced; one live invoice per company and month (partial unique index); due 14 days after issue; overdue is derived, not stored.
-2. Invoices are fixed snapshots. The runtime role has SELECT only; safeer.invoice_settle records paid (reference) or void (reason) once. A voided month can be issued again with a new number; a paid invoice cannot be voided.
-3. invoice.issued and invoice.paid notify the same people as contracts (company profile managers of an approved company, and Super Administrators).
-4. Review gaps: English PDFs draw non-Latin text with the embedded Noto Sans Arabic font (embedded only when used); punctuation around Latin words and numbers is split off so it follows Arabic direction; the public logo is served with Cache-Control no-cache; the privacy notice states that contracts and invoices are kept as business and tax records. The font stays in the mobile app folder (one copy), as recorded in D83. The contract and invoice wording still needs a lawyer's review, and paying an invoice is recorded by hand (no online payment).
-
-## 2026-11-15 - Arabic contracts
-
-D83: The owner asked for the contract PDF in Arabic and for the D82 endpoints in the API reference.
-1. Language: the PDF endpoint takes lang=en|ar; the staff screens ask for the page language. Both versions carry the same terms and say that the other language exists. The Arabic one names the company by its stored Arabic name (company_contracts.company_name_ar, already snapshotted by D82), so no migration is needed.
-2. Rendering without a library: apps/api/src/pdf-arabic.ts reads mobile/flutter/packages/safeer_core/assets/fonts/NotoSansArabic-400/700.ttf (SIL OFL, already in the repository; resolved from dist/api, so deployments must keep the mobile folder), maps Arabic letters to Unicode presentation forms (including lam-alef), orders each line right to left while keeping words with Latin letters or digits left to right, and embeds the fonts (Type0, Identity-H, compressed, about 190 KB per PDF) with a ToUnicode map so text can be searched and copied. Short vowel marks are dropped because the font's mark positioning is not applied; Arabic sections are numbered with words (أولا، ثانيا) to avoid mixed-direction numbers.
-3. The contract wording is a starting template written by the developer, not legal advice; it must be reviewed by a lawyer before it is used with real companies.
-
-## 2026-11-15 - Company plans, contracts and brands
-
-D82: The owner sells Safeer to bus companies and asked for (1) a billing plan per company that produces a contract sent as PDF to the company and to the owner, delivered through an in-app notification center rather than email, and (2) each company's own theme colors and logo.
-1. Plan: a Super Administrator sets a monthly fee plus a commission (basis points, 0 to 50%) on paid bookings and parcels, a currency, a start date and optional extra terms, in Company workspace > Plan & contract (migration 0023, table company_billing_plans; only company_super() writes it). Profile managers of the company can read it; other staff cannot.
-2. Contract: every saved plan issues an unchangeable, numbered contract (SAF-YYYY-NNNNN from a database sequence) that snapshots the terms and the company's details, and marks the previous contract replaced. Database triggers keep the terms fixed, let only a company member with company.profile.manage accept it, once, and never the Super Administrator who issued it.
-3. Delivery: the contract.issued and contract.accepted events go to the existing notification center of the Safeer owner and of the company's profile managers (visible like other company events once the company is approved), each with Download PDF. The PDF is generated on the server without a library (apps/api/src/contract-pdf.ts, A4, standard Helvetica): in English with the company's English name, labelled "Safeer copy" or "Company copy" by who downloads it, and showing who accepted it and when. Arabic text needs an embedded Arabic font and is not in the PDF yet. Email delivery is not built.
-4. Brand: a profile manager sets a main color, a header color (both must keep white text at 4.5:1 contrast) and a PNG, JPEG or WebP logo up to 96 KB (checked by file signature; SVG is refused). The workspace uses the main color for buttons and links and shows the logo in the menu; the public company page shows the logo and header color once the company is approved and listed (public_company_brand, public_company_logo). Colors are applied with the style API because the content security policy forbids inline style attributes. PUT companies/:id/branding accepts up to 192 KB of JSON (config/http-limits.json brandingBodyBytes); every other endpoint keeps 8 KB.
-The contract text is a starting template; have it reviewed by a lawyer before relying on it.
-
-## 2026-11-13 - Staff layouts: approval notice, Latin digits, phone cards, toasts
-
-D81: The owner asked to improve the operations overview and all similar staff layouts, and to say who approves a company.
-1. Company approval: only a Super Administrator (the Safeer owner, with full platform access) can change a company's approval status (company.service: status changes need superAdministrator). Every company page now shows a notice while the company is pending, suspended or archived, saying its trips cannot be published; a Super Administrator gets an Edit company button there, others are told to ask the Safeer owner. The Publish trip checklist (D80) uses the same wording.
-2. Digits: Arabic dates, times and amounts in the staff, driver and tracking screens use Latin digits (ar-SD-u-nu-latn), as the owner's typography decision (Inter for numerals) and the booking site already do. Counts and times no longer mix two digit styles.
-3. Tables: on phones (640px and below) every staff table shows each row as a card with labelled values instead of a table that scrolls sideways; on the overview each departure card shows time and status first, then the route, vehicle, driver, booked and boarded. On wide screens the departures table has balanced columns. Attention items stack on phones.
-4. Confirmations such as "Saved." appear as a toast at the bottom, visible wherever the page is scrolled and never under the floating menu button, and fade after about five seconds without replaying on refresh. Errors stay in the page.
-No API, database or permission change.
-
-## 2026-11-13 - Publish trip shows what is missing
-
-D80: The owner tried to publish a trip and saw the server's "not ready" message as plain text above a password field and a Save button. The Publish trip dialog now lists the checks the database makes before publishing (migration 0006): an approved company, a bus and driver assigned, both active, a fare above 0 and a future departure. Each is marked done or missing with what to do; the password is asked for and the button, now labelled Publish trip, is enabled only when everything is done. The server still refuses an unready trip with TRIP_NOT_READY, whose message now also names the approved company. In every staff dialog, server errors show as an error box and paragraphs no longer add their own margins to the form spacing. Reauthentication for trip changes (D18) is unchanged.
-
-## 2026-11-13 - Search-first booking hero
-
-D79: The owner asks to improve the top of the passenger booking page. On a laptop the floating Book/Trips/Profile bar covered the search form, on phones it covered the Find trips button, the photo sat in a card inside another card (a green slab in dark mode) and the header took 100px. Following the UI UX Pro Max marketplace pattern (the search is the main action) and its navigation rules (fixed bars must not cover content or a focused field; wide screens carry navigation at the top):
-1. The booking and parcel tracking headers are 64px instead of 100px; the floating menu button follows.
-2. From 1024px wide, the Book, Trips and Profile links sit in a pill at the top right (top left in Arabic) instead of floating at the bottom. Phones keep the bottom bar, and the page keeps room above it for focused fields (scroll padding).
-3. The booking hero is one layer instead of a card inside a card. The coach photo stays clear and separate from the heading and the search (as the owner chose earlier) and the heading keeps the shared 24px semibold scale, but the photo is shorter (150 to 300px, smaller on short phones) and the search card follows closely. The field icons use the orange accent in both themes (the date and passenger icons were dark green on dark).
-4. On every tested size (1677, 1440, 1024, 768, 390, 360 and 320 px), theme and language, the whole search including its button shows on the first screen and never under the navigation (tests/booking-hero.browser.mjs).
-No change to booking rules, the API or the Flutter apps.
-
-## 2026-11-13 - The Flutter apps replace the WebView apps
-
-D78: The owner makes the Flutter Passenger and Driver apps (D74) the main Safeer apps, connects them to the website and disconnects the old WebView versions.
-1. Both Flutter apps are published as version 0.19.0 (versionCode 19000), above Booking 0.17.4/17004 and Driver 0.18.5/18005, with the same application IDs (sd.safeer.booking for Safeer Passenger, sd.safeer.driver for Safeer Driver) and the same upload key, so each one installs over the old app as an Android update. One GitHub release, v0.19.0, holds both files (Safeer-Booking-0.19.0.apk and Safeer-Driver-0.19.0.apk, each with a .sha256). Release builds use the live site over HTTPS only (D74). The D77 colours stay.
-2. Release APKs are for ARM phones (armeabi-v7a and arm64-v8a) and keep their native libraries compressed, which halves the download (Passenger about 17 MB, Driver about 22 MB, instead of 35 and 49 MB); Android unpacks them at install. Debug and profile builds keep every ABI for emulators.
-3. The website offers only the new apps. src/app-release.js points to v0.19.0, so the booking and driver pages' download links and "Get the app" notice lead to them, and the home page has a "Safeer apps for Android" section whose buttons use /mobile/download/booking and /mobile/download/driver (a no-store redirect to the current release file).
-4. The WebView apps are disconnected. They identify themselves with "SafeerApp/<code> (<flavor>)", which the Flutter apps never send because they do not load the website. On every page those old apps now show only "This app has been replaced" (English or Arabic) with the download of the new app and how to install it over the old one; the page underneath is hidden and cannot be used. Bookings made in the old Booking app stay on the server and can be found in a browser with Find your booking (reference and mobile number).
-5. npm run mobile:build builds the Flutter release APKs, and npm run mobile:save checks each APK's package, version and signing certificate before saving it to mobile/releases/ and regenerating src/app-release.js. The WebView-only scripts (mobile:usb, mobile:build:usb, mobile:save:usb, mobile:build:hosted, mobile:release) are removed; mobile/android stays in the repository for reference only and is no longer built or published.
-6. Not in the Flutter apps yet, so still on the website in a phone browser: shipments, company pages, booking lookup by reference and mobile, passenger accounts and Google sign-in, and the driver's notifications, incidents and departure/arrival (the website's /driver page, camera scanning included, works in a phone browser). The apps have no in-app update notice either, so until they do, a newer version reaches a phone only when it is downloaded again from the website.
-No server API, database, booking, boarding or retention rule changes.
-
-## 2026-11-12 - Warm Safeer palette everywhere and the public home page
-
-D76: The owner approves the new public website and asks for its colours and look across the whole project. This supersedes the D71 navy/sky-blue palette everywhere; the Route Pin shape and the Inter/Noto Sans Arabic typography stay.
-1. Palette (WCAG AA for text): sand #FAF5EC/#F3E9D8/#E8D9BF/#D6BF98, orange #E8772A for accents and #B9530F for filled buttons with white text (4.88:1), deep green #123A2D for identity surfaces and #1F5D49 for green text and icons, charcoal #1D211F for text and #4E5651 for secondary text. Dark mode uses a charcoal green (page #0E1311, panels #161D1A) with sand text and orange #F4A261 accents.
-2. Shared tokens (src/tokens.css) are redefined; hard-coded colours in the other stylesheets are converted by role: navy becomes deep green, sky-blue fills become the accessible orange, pale blues become sand, blue greys become warm greys, and leftover violets join the same families. Error reds and warning golds keep their meaning; QR codes stay black on white.
-3. The Route Pin logo is recoloured (deep green tile, orange pin, sand road). The Android shell uses the same colours for its accent, status bar, navigation bar and launcher icon: Booking 0.17.4/17004 and Driver 0.18.5/18005, signed with the existing key.
-4. The public website becomes the home page at / (home.html with src/home.*; every asset local, no inline styles, so the strict Content-Security-Policy is unchanged). Its booking, tracking, staff and privacy links are relative. The earlier client-side demo workspace moves from / to /demo.
-5. Honest content only: example routes and an example parcel are labelled, there are no invented testimonials or numbers, and motion respects reduced-motion and works without JavaScript.
-
-## 2026-11-12 - Google sign-in readiness: privacy policy, account deletion and home-page links
-
-D75: The owner continues the Google work (D68/D70). Google's brand verification for the consent screen needs a public home page that describes the app and links to the privacy policy, a privacy policy on the same domain that explains how Google user data is used, and verified ownership of the domain.
-1. The privacy policy covers optional passenger accounts and Google sign-in. It states what Google provides (account ID, email, name) and what the passenger adds (a changed name, a mobile number, up to ten travellers), plus booking links and sessions. It gives the purpose, says the Google email and ID are not shared with bus companies and are never sold or used for advertising, states retention (until the account is deleted; sessions last 30 days), and includes the Google API Services User Data Policy (Limited Use) statement. The deletion page replaces "Passengers do not create accounts" with self-service deletion.
-2. D68 step 5: the signed-in Profile offers Delete account with a confirmation. It calls DELETE /api/v1/passenger/account, which removes the account, saved details, travellers, booking links and sessions; bookings remain guest bookings under the D31 erasure policy.
-3. The booking home page ends with the Privacy policy and Delete account links, and marketplace.html carries a description and those links that work without JavaScript.
-4. Data minimisation: Safeer no longer stores the Google profile photo address, which it never displayed (D70 shows initials).
-The Google Cloud client, domain verification and the Render keys are owner actions (docs/HOSTING.md). No migration, no APK.
-
-## 2026-11-12 - Flutter apps keep the navy palette (exception to D76)
-
-D77: After D76 moved the website and the WebView apps to the warm sand/orange/deep green palette, the owner chose to keep the Flutter Passenger and Driver previews (D74) on the D71 navy #0B2D5B, sky blue #1E90FF and orange #FF8C00 colours, logo and launcher icon. Do not convert mobile/flutter to the D76 palette without a new owner instruction. Fonts stay Inter and Noto Sans Arabic in both.
-
-## 2026-11-12 - Native Flutter Passenger and Driver apps (Safeer Glass)
-
-D74: The owner wants the mobile apps built in Flutter from a "Safeer Glass" brief, keeping the current fonts and colours instead of the brief's turquoise palette.
-1. Location: mobile/flutter, a pub workspace with packages/safeer_core (theme, fonts, English/Arabic strings, models, API client, demo data, local storage, shared widgets) and two apps, apps/safeer_passenger and apps/safeer_driver, each with its own entry point and navigation. Android only for now.
-2. Look: the D71 palette (navy #0B2D5B, sky blue #1E90FF, orange #FF8C00 and the existing light/dark tokens from src/tokens.css), dark by default with a light option, and the bundled Inter and Noto Sans Arabic (same Google Fonts versions as src/fonts, static TTF because Flutter cannot use WOFF2). Glass only on the home hero, search card and overlays; tickets, seat maps, passenger lists and scan results are solid. Latin digits in both languages, as on the website.
-3. Same backend, no API change: public trips, trip seat map and holds for passengers; /auth/login, /driver/trips, the manifest, /verify and /board for drivers. The native client sends the site's Origin and the X-CSRF-Token from the sign-in reply, and keeps the staff session cookie in memory only (the driver signs in again after the app is closed).
-4. Passenger booking follows the existing rules: a booking is a reservation reference held for the company's deadline and paid at the station. A QR appears only when the server returns one for a paid ticket opened with the device's booking key; the app draws the server's geometry and never makes one up. The app keeps each booking key and the last server copy of the booking (including that QR) in its private storage, so a paid ticket reopens without internet; it is marked as a saved copy until it refreshes.
-5. Driver boarding stays server-decided: a camera scan boards directly (as on the website), a typed ticket number is checked first and boarded on confirmation. If the request cannot reach the server the scan is shown as "Pending verification", never counted as boarded, kept on the phone and retried when the connection returns; the server's answer then replaces it. The boarded count comes from the server's passenger list, so a repeated scan cannot raise it.
-6. Demo data, clearly labelled on screen, sits behind the same interfaces so both apps can be tried without an account or trips. Debug builds use demo data and the application IDs sd.safeer.booking.dev / sd.safeer.driver.dev, so they install beside the current apps. Release builds use the live site and the existing IDs and upload key, so a later release can replace the WebView apps as an update, but that replacement waits for the owner: the Flutter apps do not yet have shipments, company pages, passenger accounts, notifications, incidents, departure/arrival or the in-app update notice. Nothing is published by this decision.
-
-## 2026-11-12 - Direct staff permissions and company access when creating a user
-
-D73: The owner wants to give a person their permissions directly when adding them, and to choose their company while creating a user.
-1. Company staff (Add staff member / Edit membership) offers "Custom permissions (this person only)" beside the ready-made roles: tick the permissions, then leave Branch empty for the whole company, or Station empty for the whole branch.
-2. The server keeps those permissions as a personal company role (code personal_<id>, shown as "Custom permissions") assigned only to that person, so every existing control still applies: company_can, row-level security, assignment_allowed, the last-administrator guard and the company audit. No migration.
-3. Only people who may manage roles company-wide (company administrators and the owner) can set custom permissions, and no one can grant a permission they do not hold company-wide (PRIVILEGE_ESCALATION). Branch and station managers keep choosing ready-made roles; they can keep or remove someone's custom permissions within their own access, but not change them.
-4. Personal roles never appear in Company roles or the role list, cannot be edited through the roles endpoint, cannot be given to another person, and are switched off with their permissions removed when no longer used (roles are never deleted). As for roles, Company profile: read is added automatically except for driver-only sets.
-5. Users > Create user (platform owner) can choose a company and the same access rows, creating the account and its company membership in one step with a one-time temporary password. Without a company it creates a platform account as before.
-No money, booking, boarding or retention rule changes.
-
-## 2026-11-12 - Whole-workflow and production audit fixes
-
-D72: The owner asks for a deep bug and gap search, whole-workflow and production tests, a second scan and fixes, kept local until the owner has reviewed them. Fixes, each with a regression test (see [the audit](testing/QUALITY_AUDIT_2026-11-12.md)):
-1. Public hold, lookup and release limits are counted per visitor via client() (x-safeer-client), not per socket; behind the web proxy every visitor shared one budget (120 held seats and 30 lookups per 15 minutes for the whole site).
-2. Behind Cloudflare the last X-Forwarded-For hop is a Cloudflare server, so the proxy takes CF-Connecting-IP as the visitor only when that last hop is inside Cloudflare's published ranges; requests that bypass Cloudflare keep their real last hop. This also corrects the sign-in limiter.
-3. The Android shell hands user-tapped tel: and mailto: links (company phone/email, support address, staff booking phone) to the phone's dialer or mail app; every other non-Safeer page stays blocked. Booking 0.17.3/17003 and Driver 0.18.4/18004.
-4. Inside the installed apps the passenger Profile explains that Google sign-in works on the website instead of showing a button the app shell and Google both block.
-5. Company time zones must be named regions known to PostgreSQL (pg_timezone_names); numeric offsets such as +03:00 are refused with INVALID_TIMEZONE because PostgreSQL reads them in POSIX form (west of UTC), which would move every departure by hours.
-6. The operations dashboard day must round-trip as a real calendar date (2026-02-31 was a 500).
-7. Staff Trips accepts a "Show trips from" date and says when its 200-trip list is incomplete; walk-in sales accept a travel date (migration 0022, read-only counter_trips(uuid,date), GET counter/trips?day=) beyond the overview's next 100 departures.
-8. Shipment tracking applies only the newest lookup's answer; the public travel notice uses the content band's side margins at every width.
-Tests: the operations fixtures choose Africa/Khartoum or Etc/GMT+6 by time of day so the release gate no longer fails in the last 75 minutes of each Khartoum day; new workflow, production-start, audit-fix, installed-app account, Android navigation-policy and visitor-address checks; npm run check:live is a read-only check of the deployed site. No money, refund, boarding, retention or permission rule changes.
-
-## 2026-11-11 - Official brand palette and logo
-
-D71: The owner supplies the official SAFEER brand identity: navy #0B2D5B (60%, identity and surfaces), sky blue #1E90FF (30%, interactive elements and graphics) and orange #FF8C00 (10%, highlights and key accents), with flat vector marks and no airplane symbols. This supersedes the D64/D65 violet palette everywhere: shared tokens (src/tokens.css, previously still brown underneath), theme/operations/booking/passenger/driver styles, the Android shell colours and launcher icon, and the illustrative coach photo (its purple livery is recoloured to brand blue; no other image content changed). Three logo concepts were produced (Route Pin, Coach & Road, S-Road); the owner-facing recommendation and the adopted mark is Concept 1 "Route Pin": a coach front inside a sky-blue location pin over an orange curved road on a navy rounded square. Success greens, error reds and status ambers stay functional colours. Release Booking 0.17.2/17002 and Driver 0.18.3/18003 with the existing signing identity so the in-app update notice offers the new icon and native colours.
-
-## 2026-11-11 - Passenger Google sign-in on the website (D68 step 2)
-
-D70: The owner asks to continue D68 with Google sign-in. Use the server-side OpenID Connect authorization-code flow with PKCE (S256), a nonce and a signed, single-use, 10-minute state cookie (SameSite=Lax, path /api/v1/passenger/google), so no Google script or frame is loaded and the page Content-Security-Policy stays 'self'. The API exchanges the code with SAFEER_GOOGLE_CLIENT_ID/SAFEER_GOOGLE_CLIENT_SECRET and verifies the ID token itself (RS256 against Google's published keys, issuer, audience, expiry, issued-at, nonce, verified email) before passenger_sign_in. The passenger session is a separate HttpOnly SameSite=Strict cookie (safeer_passenger, path /api/v1/passenger, 30 days) with its own CSRF value; staff sessions are untouched. The redirect URI is <public origin>/api/v1/passenger/google/callback, the only API route that accepts a cross-site top-level GET. Return paths are an allow-list. Without credentials the button is replaced by "not available yet" and guest booking is unchanged. The Profile page shows sign-in, the account (initials, not the Google photo, because img-src stays 'self'), name/mobile editing, sign-out and "Save bookings from this device"; checkout pre-fills only empty first-traveller name and mobile; new holds are linked with the device key automatically and silently. Tests use a loopback Google stand-in (SAFEER_GOOGLE_TEST_BASE, ignored on hosted origins). Steps 3-5 remain.
-
-## 2026-11-11 - Route stations and staff details
-
-D69: The owner reports a route-saving error and gaps when creating users. A route stop may use only a station in that stop's city; the form now lists only those stations (rebuilt, not hidden, because hidden options still appear in some mobile pickers), explains when a city has none, and the API reports ROUTE_STATION_CITY instead of a generic scope error. Staff members gain optional job title and work phone (international form, same rules as passenger mobiles). Any company role with a company permission other than company.driver.operate automatically includes company.profile.read, because without it the member cannot open the company workspace at all; driver-only roles are unchanged. The member station picker is rebuilt per branch for the same mobile reason.
-
-
-## 2026-11-10 - Driver appearance correction (D66 follow-up)
-
-The owner reports a broken light/dark switch in Driver. The theme attribute and persisted setting change, but the dashboard CSS hard-codes light surfaces and dark ink over the shared theme. Replace those overrides with Driver-scoped light/dark tokens for page, cards, menu, inputs, passenger rows and readable semantic/result states. Keep exact action/selection/progress colors, camera sharpness, sticky header, reduced motion, forms and streams. Publish Driver 0.18.1/18001 with the same signing certificate so installing the update loads the corrected web styling. Keep Booking 0.17.0/17000 unchanged. Verify actual surface brightness/contrast and persistence, not only the theme attribute. Work in isolation from the uncommitted passenger-account work.
-
-## 2026-11-10 - Optional passenger accounts (step 1: database)
-
-D68: The owner approves optional passenger accounts so travellers can save booking details, choosing email sign-in through Google. Guest booking stays mandatory (D03) and unchanged. Accounts are separate from staff identities: provider subject, email, chosen name, optional picture and mobile, at most ten saved co-travellers, hashed passenger sessions, and one owner per linked booking. Linking requires the existing device key, so an account never gains a booking it could not already open. Saved profile data is kept until the passenger changes it or deletes the account; booking passenger data keeps the D31 erasure policy. Deleting an account removes the profile, sessions, travellers and links while bookings remain guest bookings. The API must verify the Google ID token (signature, audience, issuer, expiry, verified email) before calling passenger_sign_in. Delivery is staged: 1 database, 2 website Google sign-in and checkout, 3 My Trips across devices, 4 Android browser/deep-link sign-in, 5 privacy page and account deletion UI.
-
-
-## 2026-11-10 - Driver update discovery
-
-D67: The owner reports the old Driver layout and no update button. The live Driver 0.18.0 release and notice were verified, but the current web client only reads its imported release metadata once, and Android resume does not reload the document. Fix future discovery with an uncached public release endpoint, fresh Driver checks on load/resume/online/menu/manual request, and a persistent Driver download link, including for unknown/current app versions. Update only notice controls in place so camera, login and incident drafts survive. Validate release metadata and restrict downloads to the exact Safeer GitHub artifacts; retain the last known release on network/invalid-data failures. Keep Driver APK 0.18.0 and Booking APK 0.17.0 unchanged. Existing already-loaded old code cannot receive this fix until a fresh page load or installation; provide the published Driver APK as the one-time recovery path. No automatic install, forced reload, credential changes or production data edits.
-
-
-## 2026-11-10 - Driver Option B Trip Dashboard
-
-D66: The owner requests a Driver Trip Dashboard, one-tap QR camera with flashlight/manual entry, authoritative boarding progress, searchable/filterable passenger list and clear accepted/duplicate/wrong-trip/unavailable results. The owner declines connected-phone testing for this update and explicitly requests a new Driver-only download; keep Booking at its existing release. Use signed Driver 0.18.0/18000, preserve Booking 0.17.0/17000 and introduce per-app release metadata so Booking never receives the Driver update. Camera permission is Driver-only, video-only, fixed-origin and /driver-only; stop on leaving scanning/background/sign-out. Prefer platform barcode decoding with bundled pinned jsQR fallback and no external camera/image upload. Camera scans commit the existing server transaction; manual/keyboard Check ticket requires explicit confirmation. Migration 0019 preserves assigned-trip/company/role, paid/refund/cancellation/window locks and uniqueness, adds an atomic alreadyBoarded result and a nonrevealing same-company Wrong trip code, and exposes booking reference/schedule fields only in the authorized manifest. Do not invent live ETA or stop progression; label scheduled arrivals and unavailable next-stop data. Preserve money rules, passenger privacy, shipments and reduced-motion/RTL behavior. Verify real decoder/video plus API flows with fictional isolated data; no physical-phone acceptance is claimed. Push and publish only the verified Driver package.
-
-## 2026-11-10 - Operations dashboard and booking homepage
-
-D65: The owner supplies operations-dashboard and booking-homepage references with the D64 colours and asks for them across Safeer, keeping the existing brand, stack, routes and data; mockup names are placeholders. Payment stays at the station (no online payment); the Driver app redesign is left to Codex. The staff workspace adopts the D64 violet-blue glass palette (data-app-surface=staff, operations.css). Inside a company the sidebar lists Overview, Trips, Routes, Bookings, Drivers, Vehicles, Reports, then Operations (Station, Luggage, Shipments) and Settings, each shown only with its permission. Overview (migration 0018, read-only) shows Departures today, Passengers booked, Boarded and Needs attention, the Today's departures table (time, route, vehicle, driver, booked/capacity, boarded/booked, labelled status), a side panel with trip details, boarding progress, passengers and recent scans, and delayed or driver-unassigned trips. Figures come only from valid tickets on confirmed bookings and boarding_records; the dashboard refreshes every 20 seconds while visible. The passenger homepage gets a booking-first hero with the illustrative coach image, a frosted From/To/Travel date/Passengers panel with a blue Find trips button, popular routes from real published city pairs, pickup/drop-off points in results, a Help section, and Book a trip / My tickets / Help / language links on desktop. Repeated or retried scans cannot raise counts because boarding stays the existing idempotent driver flow. Passenger names in the dashboard need company.bookings.read; the Overview needs company.trips.read and Create trip needs company.trips.manage.
-
-## 2026-11-09 - Passenger My Trips glass redesign
-
-D64: The owner supplies a My Trips reference and exact colors and requests a working redesign on existing Safeer routes, stack and booking data. Supersede the earlier black/brown palette for Booking and Driver app surfaces with selected #6234D9, primary #295BE0, glow #586DF4, pickup #FF4961, drop-off #FB3D75 and labeled status #F8C152. Build passenger Upcoming/Past device-booking views, prominent route/ticket cards, real schedule timelines where public route details exist, boarding/seat information and QR only when supplied by an authorized ticket response. Keep existing guest key and reference/mobile access, payments, cancellations, driver permissions and no fake accounts/QRs/schedules. Add Book/Trips/Profile bottom navigation on passenger pages and passenger-count intent to the existing seat-selection flow. Profile honestly exposes guest/device settings. Match Driver visual tokens without merging its workflow into Booking. Use a neutral generated coach illustration, labeled as illustrative; never claim assigned vehicle photography. Preserve the separately committed D59 shipments. Migration 0017 adds a read-only, proof-checked passenger projection for exact schedule snapshots and existing paid-ticket QR credentials; device-key access receives valid paid-ticket QR geometry, while reference/mobile access stays masked without QR. Do not alter existing migration checksums or booking/payment state. Preserve reduced motion, accessibility, RTL/LTR, theme and browser/native compatibility. Test source/built route, booking, ticket, empty/canceled, multi-seat, phone and tablet/large-phone flows; document and publish the verified update to Safeer.
-
-
-## 2026-11-09 - Shipments
-
-D59: The owner approves adding parcel shipments to Release 1, superseding the passenger-and-luggage-only scope for this one module. Rules agreed: anyone may send; fixed price per item type set by each company; the sender pays at drop-off at the origin office into the operator's open cash session (cash, or bank/wallet with a reference when enabled) and receives a receipt; the receiver collects at the destination office with phone number and name, which must match; banned contents (cash, weapons, hazardous goods, live animals, perishable food) are confirmed by staff. Public tracking uses a random code and shows status and offices only. Shipment money is included in cash session totals, finance movements/session cash and platform totals. Personal details are erased 90 days after the trip arrives. Returns before loading do not refund in Safeer; a refund flow would need a separate financial decision. New permissions company.shipments.operate/resolve/prices are added to the template roles only; existing company roles must be granted them.
-
-
-## 2026-11-09 - Separate modern app menus and public update
-
-D63: The owner requests modern, reliable and professional menus for the separate Driver and Booking apps, source push, and a new mobile version/update notice. The owner explicitly approves making Baballah2240/Safeer public and publishing both APKs so downloads work without GitHub sign-in. Retain distinct packages/start routes, company/assigned-driver permissions, booking/payment policies, existing signing certificate, Arabic/English, themes, focus/draft preservation and safe-area handling. Refine navigation hierarchy and touch targets, isolate account actions, preserve accessible modal behavior and publish signed 0.16.3/16300 with exact artifact metadata. Verify source, native signatures/lint, browser layouts and real public downloads/live notices separately. Do not include unrelated shipment work or uninstall phones.
-
-
-## 2026-11-09 - Resume the mobile handover
-
-D62: The owner asks Codex to continue Claude's Safeer mobile handover and confirms Safeer is the intended app. Continue from the independent C:/Users/Lenovo/source/Safeer repository, preserving D57-D60 and signed 0.16.2 app identity. Rebuild/lint and save the website APKs with the existing private upload key, verify signatures, shared mobile workflows and download/update behavior, and prepare the missing v0.16.2 release as a private draft. APKs and signing material stay out of source control. Making the private repository public and publishing the release remain a separate owner step under D60; no phone uninstall, signing-key rotation or unrequested shipment implementation.
-
-
-## 2026-11-09 - Luggage operational improvement
-
-D61: The owner explicitly selects improvement of the existing passenger luggage registration, tagging, tracking and collection workflow. Section 11 core operations already exist under D33; obsolete prototype planning statements do not mean they are unimplemented. Improve fresh-search safety, operator refresh, visibility of the bounded list and the warning for irreversible missing-bag resolution. Preserve company permissions, paid-ticket registration, optimistic versions, collection proof, exception blocks, privacy erasure and refund guards. No allowances/fees, freight, camera scanning, driver tag authority or account/data changes. Verify on disposable fixtures, update the section plan/mobile notes and publish only to Baballah2240/Safeer. Hosting and physical installation require separate verification.
-
+D61: The owner authorizes preparing the existing Safeer Driver and Safeer Booking clients for Google Play/App Store distribution and creating matching iOS apps. Keep two distinct app identities and existing /driver and /marketplace entry points, sharing the existing Safeer web application and server authority. Update Android Play build compatibility and guidance for current requirements; create iOS Xcode targets and release configuration without credentials. Keep service/data local and intact; do not submit to either store, create developer accounts, provision signing secrets, or deploy hosting. Document platform/tooling and legal/review prerequisites and any policy risk of the shared web shell.
 
 ## 2026-11-09 - Online app download and update notice
 
@@ -226,7 +22,7 @@ D58: The owner asks for true full screen, a side menu for the Safeer workspace o
 
 ## 2026-11-09 - Website-connected apps and professional drawer
 
-D57: The owner clarifies that USB is only for installing the Android apps; installed Driver and Booking must connect directly to the website (https://safeer.mohbaba.online) over the internet. The default build is the signed release channel (private upload key outside Git, version 0.16.1/16100); the USB debug channel remains for development as mobile:build:usb/mobile:save:usb. The app shell reconnects automatically when the network returns, Retry reloads the current page, WebView state survives pauses, and static scripts/styles/images are revalidated with ETags (304) while pages stay no-store. Both drawers gain an identity header with app name, labelled menu section, signed-in driver card, highlighted current page, pinned Settings/footer with version, and a reduced-motion-aware slide-in.
+D57: The owner clarifies that USB is only for installing the Android apps; installed Driver and Booking must connect directly to the website (https://safeer.mohbaba.online) over the internet. The default build is the signed release channel (private upload key outside Git, version 0.16.1/16100); the USB debug channel remains for development as mobile:build:usb/mobile:save:usb. The app shell reconnects automatically when the network returns, Retry reloads the current page, WebView state survives pauses, and static scripts/styles/images are revalidated with ETags (304) while pages stay no-store. Both drawers gain an identity header with app name, labelled menu section, signed-in driver card, highlighted current page, pinned Settings/footer with version, and a reduced-motion-aware slide-in. Shipments (D59, pending) wait for the owner's explicit start: fixed price per item, receiver identified by phone number and name, any customer may send.
 
 ## 2026-11-09 - Audit remediation
 
@@ -420,104 +216,15 @@ D19: Keep the working passenger example public and clearly fictional. Add staff 
 D16: The owner explicitly requested a luggage yes/no choice and description for the passenger. Extend only the existing local passenger prototype: default to no luggage; when yes, require a plain-text description trimmed to 1-300 characters. Keep the declaration with the reservation and display it in the passenger list and printable unpaid reference. Clear it for the next reservation and on company changes. Existing example rows without these fields display no luggage. Test required/invalid descriptions, Arabic/English layouts, draft preservation, escaping and company/reset behavior. This is a declaration, not station registration, tags, verified weight, charges or tracking; those remain Section 11. No business tables or APIs are added, and Section 02 remains unapproved.
 
 
-## Mobile header and loading refinement - 2026-11-11
-Owner requested the Booking/Driver header be reduced to a centered localized Safeer name and existing sidebar button. Preserve the current app palette, routes, drawer controls, Driver dashboard and version metadata. Loading uses branded accessible indeterminate feedback with reduced-motion support. This is a hosted web update; no native version change or APK release is required.
+## Mobile header and loading refinement ? 2026-11-11
+Owner requested a minimal Booking/Driver app bar with a centered localized Safeer name and existing menu button. Preserve drawer actions, focus, RTL and safe cutout clearance. Use accessible branded indeterminate loading and reduced-motion support.
 
+## Operations overview layout and booking byte limits - 2026-11-13
+Improve the transport workspace dashboard to an operations overview: date-aware metric cards (Departures today, Passengers booked, Boarded, Needs attention) and a Today's departures section with a Create trip action. Connect the workspace with the booking space: the staff/preview sidebar links to the marketplace and the marketplace drawer links to Staff sign in. Return a specific bilingual JSON error (REQUEST_TOO_LARGE) with HTTP 413 for oversized booking payloads instead of a plain-text message. No schema, financial policy, role grant, or hosting change. Validate with npm test, npm run build and npm run check:docs.
 
-## Seamless mobile header and centered loading - 2026-11-11
-Owner requested no colored background behind the centered app name and a professional loading placement. Make the Booking/Driver app bars fully transparent and use a centered full-screen branded loading state for startup and Booking page loads. Keep authenticated Driver operation feedback compact and preserve forms and menu behavior.
+## 2026-12-11 - Safeer logo reference refinement
+D64: Match the supplied Safeer app badge reference more closely: navy rounded-square field, white front-facing passenger bus and open circular route, slim orange curve, tapered white road and bold upright Safeer wordmark. Use the full mark for launcher icons and documents; use the symbol-only version where the app header is too small for the wordmark.
 
-The owner clarified that the remaining top indicator is the Android horizontal progress line. Remove that native view and its progress callback in both apps; retain WebChromeClient camera permissions. Release Driver 0.18.2/18002 and Booking 0.17.1/17001 with the existing signing identity.
+## 2026-12-13 - Section 16 shipping companies authorization
 
-
-## Bilingual wordmark and booking form clarity - 2026-11-11
-Refine the centered localized Safeer name with its existing mark and language-specific typography, and increase app-bar vertical padding. Preserve its transparent background. Separate the booking photo from the heading and search form so the image stays clear, and refine native city/date/passenger fields with readable labels, focus states and RTL-safe spacing. No native version change.
-
-
-## Scroll-aware mobile app header - 2026-11-11
-Owner requested an Instagram-style header: hide on downward scrolling and reveal on upward scrolling, with comfortable wordmark padding and more space before the booking card. Scope to Booking/Driver; preserve keyboard access, drawer behavior, safe insets, reduced-motion and Staff headers.
-
-
-## Tracking page app-theme integration - 2026-11-11
-Unify public shipment tracking with the current Safeer shell: centered branded scroll-aware header, shared modal menu/Settings and passenger bottom navigation. Match tracking fields, cards and status timeline to the official theme in both languages and light/dark modes. Preserve draft tracking codes, lookup validation, public-only shipment fields and existing server authority.
-
-
-## Body wordmark and minimal Driver sidebar - 2026-11-11
-Owner clarified that the Safeer logo/name belongs to the page body, independent of the sidebar trigger. Use a normal-flow masthead and a separately fixed, cutout-safe menu button across Booking, Driver and Tracking, superseding directional header hiding. Driver sidebar contains only appearance/language Settings and version; preserve refresh/sign-out on the Driver page and app-update controls in its footer.
-
-
-## Staff access app-shell alignment - 2026-11-12
-Replace Staff access legacy top bar and persistent sidebar column with the shared body wordmark, independent fixed menu button and modal app drawer. Preserve permission-scoped platform/company navigation, account actions, settings, keyboard/focus behavior and login drafts. Legacy fictional preview remains separate.
-
-
-## Shared Arabic/English typography - 2026-11-12
-Owner approved Noto Sans Arabic for Arabic and Inter for English/numerals across Safeer. Bundle licensed variable WOFF2 subsets locally; retain SIL OFL notices and source checksums. Use a shared 26/28px wordmark, 24px semibold page headings, 16px body/inputs and 14-16px medium labels/buttons, with generous Arabic line spacing. Preserve official colors, responsive controls, native picker behavior and all operational authority.
-
-## Mobile shimmer loading - 2026-11-12
-
-Use shared, theme-aware skeleton cards for Booking, saved trips, Driver, Staff and shipment lookup while requests are pending. Keep the app name and menu visible; no top progress strip or artificial loading delay. Decorative shapes are hidden from assistive technology, with one translated status and reduced-motion support. No native version change.
-
-### D147 ? Audit and passenger payment evidence
-
-Expose named platform and company actions to the Super Administrator. Default new schedules and company forms to Bawaba's two-hour hold. Retain existing configured deadlines and counter cash settlement. Passenger Bankak proof is attached to its booking and verified by staff before payment is recorded.
-
-
-### D148 Planned bus changes
-
-Safeer previews a same-company connection between two scheduled trips. The transfer validates the shared stop and minimum window. A database guard keeps the first leg closed to booking while through-ticket inventory, payment and boarding credentials are pending. See [Connecting journeys](workflows/CONNECTING_JOURNEYS.md).
-
-### D149 Boarding pass replacement
-
-When an assigned bus changes, Safeer replaces the QR for each valid, unboarded pass on that trip. The existing pass number, seat, passenger record and payment are preserved. The website and native passenger ticket screen use the original saved access key and refresh the pass while the screen is open. Driver-only changes and already boarded tickets keep their codes.
-
-### D150 Navigation for connecting trips
-
-Staff readers open the onward trip from the first trip detail under the existing company trip permission. The public preview returns to its source company or filtered search and refreshes changed transfer details. Search sorts by the full itinerary duration and places preview-only connections after priced trips in price order.
-
-### D151 Transfer timing and status
-
-Draft timetable edits must preserve the configured minimum transfer time. Canceling the onward leg remains possible and the public preview shows the cancellation and removes the onward timetable. The preview can still be reopened through its original link.
-
-### D152 Driver journey updates and location sharing
-
-The Flutter driver app stores unsent journey actions in encrypted app storage by account and trip. It retries in order on network changes, app resume and a short timer. Pending progress is labelled locally and the server decides what is accepted. Manual ticket verification cannot queue boarding. Passenger and Driver trip cards use a shared glass treatment with a solid high-contrast fallback.
-
-A Super Administrator designates an active company member to view the company's latest active-trip positions in Staff > Trips. Coordinates are excluded from other accounts, including the platform Super Administrator. Only an assigned driver can share a point, with explicit consent and a visible Android foreground notification. Only the latest point is retained, access expires after 15 minutes, and arrival or cancellation clears it.
-
-### D153 Egypt international pilot and company country access
-
-The first international corridor is Sudan and Egypt in both directions. Existing domestic operations and tickets retain their geography during migration. A company operates in its home country and additional countries set by the Super Administrator. Route, station, trip and connection writes enforce the country rules. A country used by an active station, active route or published trip cannot be removed. Connections use local clocks and destination-specific guidance and remain preview-only.
-
-## D154 (2026-12-05) - Multi-trip corridor booking verification
-
-The integration suite runs four domestic Sudan departures and four Sudan-to-Egypt departures against disposable PostgreSQL. It checks concurrent seat holds, conflict handling, retries, counter payments and ticket printing. Country-specific local phone normalization now applies consistently to the booking contact and travelers in public holds, staff corrections and counter sales. International-format numbers continue to work across the corridor. Linked bus changes remain preview-only.
-
-## 2026-12-05 - Company transfer destination and review
-
-The owner authorizes companies to choose passenger cash and direct bank transfer options, publish verified receiving details and a QR image, and delegate private proof review to chosen company staff. Rejection includes a customer-visible reason. Preserve hosted migration history and reuse the existing Bankak proof and payment ledger.
-
-## Transfer proof preview
-
-The owner requests private image previews in Transfer payments, full-size image or PDF opening, a download action, and rejection reasons on the booked reservation. Preserve existing reviewer permissions and approval workflow.
-
-## Company sidebar accordion
-
-Company navigation groups keep a single disclosure open. Opening another group closes the previous one, and clicking the same group closes it. Desktop and mobile navigation share the preference per company. Collapsed links are removed from keyboard navigation, and reduced-motion settings disable the transition.
-
-## Store submission preparation
-
-Prepare Play bundles and iOS project sources for Passenger and Driver. Preserve direct Android distribution as a separate build. Developer verification, Mac signing and device acceptance precede store submission.
-
-## Country catalog controls (2026-12-08)
-
-A Super Administrator can open or close a supported country for new cities and edit internal country notes. Sudan starts open. Existing cities, published trips and tickets remain usable. The existing company operating-country and cross-border corridor rules still apply.
-
-## Public landing and Passenger downloads (2026-12-08)
-
-The landing page prioritizes trip booking and My Trips and explains company-specific transfer review. Booking and trip search provide a Passenger Android download using the shared release metadata. Publish Passenger 0.28.3 only, as approved by the owner.
-
-## Booking light-mode contrast (2026-12-08)
-
-Booking uses clearer solid cards and field outlines in light mode. Header links, keyboard focus and seat availability remain distinct against the cream surface.
-
-Booking light-mode seat maps use a separate cabin surface, a stronger front marker and a legend that matches available, selected and taken seats. The selected state includes a check and taken seats are announced as taken.
+D66 (replaces D65): Safeer supports shipping-only companies that transport items between their stations/points, independently of passenger trips, buses, tickets and passenger luggage. Shipping companies may onboard and manage their own staff, origin/destination service points, route availability, shipment rates and dispatch. Customers may create requests online or at a shipping-company station. The sender pays the shipping company at the station when handing over the item; payment uses existing station cash-session methods. Safeer records company collections and calculates Safeer's revenue/settlement according to each company's contract. Contract terms select the applicable commercial model and whether a Safeer fee applies; do not hard-code one commission or subscription model globally. The public landing page links to shipment search/order and lists approved shipping-only operators. Require sender/receiver identity and contact, item description and declared weight; provide a Safeer reference and shipment status/history through handoff and delivery. Keep operators, stations, rates, contracts, shipments, collections, fees and reports tenant-scoped and audited; retain contact-data erasure rules documented for Section 16. Implement and verify on the local host first, connected to the existing Safeer web app. No remote deployment, store release, real-customer data, SMS or online payment gateway is authorized by this decision.

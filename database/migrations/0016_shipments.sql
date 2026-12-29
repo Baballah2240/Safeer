@@ -1,375 +1,433 @@
--- D59 shipments: parcels sent without a traveler. Fixed price per item type, paid by the
--- sender at drop-off into the open cash session, delivered against receiver phone and name.
-INSERT INTO safeer.permissions(code,module) VALUES ('company.shipments.operate','company'),('company.shipments.resolve','company'),('company.shipments.prices','company');
-INSERT INTO safeer.role_permissions(role_id,permission_code)
- SELECT r.id,p FROM safeer.roles r CROSS JOIN unnest(ARRAY['company.shipments.operate','company.shipments.resolve']) p WHERE r.code IN ('company_administrator','branch_manager','station_manager') ON CONFLICT DO NOTHING;
-INSERT INTO safeer.role_permissions(role_id,permission_code)
- SELECT r.id,'company.shipments.prices' FROM safeer.roles r WHERE r.code IN ('company_administrator','branch_manager') ON CONFLICT DO NOTHING;
-INSERT INTO safeer.role_permissions(role_id,permission_code)
- SELECT r.id,'company.shipments.operate' FROM safeer.roles r WHERE r.code='ticketing_employee' ON CONFLICT DO NOTHING;
-UPDATE safeer.roles SET version=version+1 WHERE code IN ('company_administrator','branch_manager','station_manager','ticketing_employee');
-ALTER TABLE safeer.document_sequences DROP CONSTRAINT document_sequences_document_type_check;
-ALTER TABLE safeer.document_sequences ADD CONSTRAINT document_sequences_document_type_check CHECK(document_type IN ('ticket','receipt','refund','luggage','tag','shipment','shipment_tag'));
+-- Section 16: company parcel shipments. Passenger luggage remains a separate workflow.
+INSERT INTO safeer.permissions(code,module) VALUES
+ ('company.shipments.read','company'),('company.shipments.manage','company'),
+ ('company.shipments.drive','company'),('company.shipments.refund','company');
+ALTER TABLE safeer.companies ADD COLUMN business_type varchar(12) NOT NULL DEFAULT 'passenger'
+ CHECK(business_type IN ('passenger','shipping'));
 
-CREATE TABLE safeer.shipment_prices (
- company_id uuid NOT NULL REFERENCES safeer.companies(id),category varchar(10) NOT NULL CHECK(category IN ('envelope','small','large','other')),
- price_minor integer NOT NULL CHECK(price_minor BETWEEN 1 AND 100000000),currency varchar(3) NOT NULL DEFAULT 'SDG' CHECK(currency ~ '^[A-Z]{3}$'),
- active boolean NOT NULL DEFAULT true,updated_by uuid NOT NULL REFERENCES safeer.users(id),updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),version integer NOT NULL DEFAULT 1 CHECK(version>0),
- PRIMARY KEY(company_id,category)
+-- Shipping-only tenants cannot exercise passenger-operation grants, including platform/support bypasses.
+CREATE OR REPLACE FUNCTION safeer.company_can(cid uuid,perm text,bid uuid DEFAULT NULL,sid uuid DEFAULT NULL) RETURNS boolean
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT (safeer.company_super() AND NOT EXISTS(SELECT 1 FROM safeer.companies co WHERE co.id=cid AND co.business_type='shipping' AND
+   (perm LIKE 'company.routes.%' OR perm LIKE 'company.fleet.%' OR perm LIKE 'company.drivers.%' OR perm LIKE 'company.trips.%' OR perm LIKE 'company.bookings.%' OR perm LIKE 'company.luggage.%' OR perm IN ('company.driver.operate','company.journeys.manage','company.payments.late')))) OR (
+ EXISTS(SELECT 1 FROM safeer.companies co WHERE co.id=cid AND co.status='approved' AND
+   (co.business_type='passenger' OR NOT (perm LIKE 'company.routes.%' OR perm LIKE 'company.fleet.%' OR perm LIKE 'company.drivers.%' OR perm LIKE 'company.trips.%' OR perm LIKE 'company.bookings.%' OR perm LIKE 'company.luggage.%' OR perm IN ('company.driver.operate','company.journeys.manage','company.payments.late'))) AND (
+  EXISTS(SELECT 1 FROM safeer.company_users m JOIN safeer.company_user_roles a ON (a.company_id,a.member_id)=(m.company_id,m.id)
+   JOIN safeer.company_roles r ON (r.company_id,r.id)=(a.company_id,a.role_id)
+   JOIN safeer.company_role_permissions p ON (p.company_id,p.role_id)=(r.company_id,r.id)
+   WHERE m.company_id=cid AND m.user_id=safeer.company_actor() AND m.active AND r.active AND p.permission_code=perm
+   AND (a.branch_id IS NULL OR EXISTS(SELECT 1 FROM safeer.branches b WHERE b.company_id=cid AND b.id=a.branch_id AND b.active))
+   AND (a.station_id IS NULL OR EXISTS(SELECT 1 FROM safeer.stations s WHERE s.company_id=cid AND s.id=a.station_id AND s.active))
+   AND (a.scope='company' OR (a.scope='branch' AND a.branch_id=bid) OR (a.scope='station' AND a.station_id=sid AND a.branch_id=bid)
+    OR (a.scope='station' AND perm='company.resources.read' AND sid IS NULL AND a.branch_id=bid)))
+  OR EXISTS(SELECT 1 FROM safeer.support_access_grants g JOIN safeer.support_access_grant_permissions p ON (p.company_id,p.grant_id)=(g.company_id,g.id)
+   JOIN safeer.platform_user_roles a ON a.user_id=g.support_user_id JOIN safeer.roles r ON r.id=a.role_id
+   WHERE g.company_id=cid AND g.support_user_id=safeer.company_actor() AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp()
+    AND r.code='platform_support_administrator' AND r.active AND p.permission_code=perm)))
+$$;
+
+-- Only global templates are updated. Existing company role copies are unchanged.
+INSERT INTO safeer.role_permissions(role_id,permission_code)
+ SELECT r.id,p.code FROM safeer.roles r CROSS JOIN safeer.permissions p
+ WHERE r.code='company_administrator' AND p.code IN ('company.shipments.read','company.shipments.manage','company.shipments.drive','company.shipments.refund')
+ ON CONFLICT DO NOTHING;
+INSERT INTO safeer.role_permissions(role_id,permission_code)
+ SELECT r.id,p.code FROM safeer.roles r CROSS JOIN safeer.permissions p
+ WHERE r.code IN ('branch_manager','station_manager') AND p.code IN ('company.shipments.read','company.shipments.manage','company.shipments.drive','company.shipments.refund')
+ ON CONFLICT DO NOTHING;
+INSERT INTO safeer.role_permissions(role_id,permission_code)
+ SELECT r.id,'company.shipments.read' FROM safeer.roles r WHERE r.code='ticketing_employee' ON CONFLICT DO NOTHING;
+INSERT INTO safeer.roles(id,code,display_name,scope,builtin) VALUES(gen_random_uuid(),'shipment_driver','Shipment driver','company',true) ON CONFLICT(code) DO NOTHING;
+INSERT INTO safeer.role_permissions(role_id,permission_code)
+ SELECT r.id,p.code FROM safeer.roles r CROSS JOIN safeer.permissions p
+ WHERE r.code='shipment_driver' AND p.code IN ('company.shipments.read','company.shipments.drive') ON CONFLICT DO NOTHING;
+UPDATE safeer.roles SET version=version+1 WHERE code IN ('company_administrator','branch_manager','station_manager','ticketing_employee','shipment_driver');
+
+CREATE TABLE safeer.company_shipment_settings(
+ company_id uuid PRIMARY KEY REFERENCES safeer.companies(id),enabled boolean NOT NULL DEFAULT false,
+ price_minor integer CHECK(price_minor BETWEEN 1 AND 100000000),currency varchar(3) CHECK(currency ~ '^[A-Z]{3}$'),
+ version integer NOT NULL DEFAULT 1 CHECK(version>0),updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK((enabled AND price_minor IS NOT NULL AND currency IS NOT NULL) OR (NOT enabled AND price_minor IS NULL AND currency IS NULL))
 );
--- Personal details sit on the shipment and are erased 90 days after the trip arrives.
-CREATE TABLE safeer.shipments (
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,shipment_number varchar(16) NOT NULL,tracking_code varchar(11) NOT NULL UNIQUE CHECK(tracking_code ~ '^SH-[2-9A-HJ-NP-Z]{8}$'),
- trip_id uuid NOT NULL,origin_station_id uuid NOT NULL,destination_station_id uuid NOT NULL CHECK(destination_station_id<>origin_station_id),
- sender_name varchar(100),sender_mobile varchar(16),receiver_name varchar(100),receiver_mobile varchar(16),
- item_count smallint NOT NULL CHECK(item_count BETWEEN 1 AND 20),amount_minor integer NOT NULL CHECK(amount_minor>0),currency varchar(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}$'),
- lifecycle varchar(10) NOT NULL DEFAULT 'received' CHECK(lifecycle IN ('received','loaded','in_transit','arrived','delivered','returned','lost')),
- contents_declared boolean NOT NULL CHECK(contents_declared),created_by uuid NOT NULL REFERENCES safeer.users(id),created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- delivered_by uuid REFERENCES safeer.users(id),delivered_at timestamptz,erase_at timestamptz NOT NULL,erased_at timestamptz,
- key_hash char(64) NOT NULL,request_hash char(64) NOT NULL,version integer NOT NULL DEFAULT 1 CHECK(version>0),
- CHECK((delivered_at IS NULL)=(delivered_by IS NULL)),
- CHECK(erased_at IS NOT NULL OR (sender_name IS NOT NULL AND sender_mobile IS NOT NULL AND receiver_name IS NOT NULL AND receiver_mobile IS NOT NULL)),
- UNIQUE(company_id,id),UNIQUE(company_id,shipment_number),UNIQUE(company_id,key_hash),
- FOREIGN KEY(company_id,trip_id) REFERENCES safeer.trips(company_id,id),
+
+CREATE TABLE safeer.shipments(
+ id uuid PRIMARY KEY,company_id uuid NOT NULL REFERENCES safeer.companies(id),
+ reference varchar(16) NOT NULL,access_hash char(64) NOT NULL,request_hash char(64) NOT NULL,
+ origin_station_id uuid NOT NULL,destination_station_id uuid NOT NULL,
+ delivery_method varchar(12) NOT NULL CHECK(delivery_method IN ('pickup','doorstep','staff')),
+ sender_name varchar(100) NOT NULL,sender_mobile varchar(16) NOT NULL,
+ receiver_name varchar(100) NOT NULL,receiver_mobile varchar(16) NOT NULL,delivery_address varchar(300),
+ item_count smallint NOT NULL CHECK(item_count BETWEEN 1 AND 20),
+ description varchar(300) NOT NULL CHECK(length(btrim(description)) BETWEEN 1 AND 300),weight_grams integer NOT NULL CHECK(weight_grams BETWEEN 1 AND 500000),
+ price_per_item_minor integer NOT NULL CHECK(price_per_item_minor>0),amount_minor integer NOT NULL CHECK(amount_minor>0),currency varchar(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}$'),
+ status varchar(18) NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','accepted','in_transit','at_destination','out_for_delivery','delivered','cancelled')),
+ driver_user_id uuid REFERENCES safeer.users(id),created_at timestamptz NOT NULL DEFAULT clock_timestamp(),accepted_at timestamptz,
+ transport_started_at timestamptz,delivered_at timestamptz,cancelled_at timestamptz,version integer NOT NULL DEFAULT 1 CHECK(version>0),
+ UNIQUE(company_id,id),UNIQUE(company_id,reference),UNIQUE(access_hash),UNIQUE(company_id,request_hash),
+ CHECK(amount_minor=price_per_item_minor*item_count),
+ CHECK((delivery_method='doorstep')=(delivery_address IS NOT NULL)),
+ CHECK((status='requested' AND accepted_at IS NULL) OR status<>'requested'),
+ CHECK((transport_started_at IS NULL)=(status IN ('requested','accepted','cancelled'))),
+ CHECK((delivered_at IS NOT NULL)=(status='delivered')),
+ CHECK((cancelled_at IS NOT NULL)=(status='cancelled')),
  FOREIGN KEY(company_id,origin_station_id) REFERENCES safeer.stations(company_id,id),
- FOREIGN KEY(company_id,destination_station_id) REFERENCES safeer.stations(company_id,id)
+ FOREIGN KEY(company_id,destination_station_id) REFERENCES safeer.stations(company_id,id),
+ FOREIGN KEY(company_id,driver_user_id) REFERENCES safeer.company_users(company_id,user_id)
 );
-CREATE INDEX shipments_trip ON safeer.shipments(company_id,trip_id);
-CREATE INDEX shipments_recent ON safeer.shipments(company_id,created_at DESC);
-CREATE INDEX shipments_erase ON safeer.shipments(erase_at) WHERE erased_at IS NULL;
-CREATE TABLE safeer.shipment_items (
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,shipment_id uuid NOT NULL,position smallint NOT NULL CHECK(position BETWEEN 1 AND 20),
- category varchar(10) NOT NULL CHECK(category IN ('envelope','small','large','other')),description varchar(200),weight_grams integer NOT NULL CHECK(weight_grams BETWEEN 1 AND 500000),price_minor integer NOT NULL CHECK(price_minor>0),
- UNIQUE(company_id,shipment_id,position),FOREIGN KEY(company_id,shipment_id) REFERENCES safeer.shipments(company_id,id)
+CREATE INDEX shipments_recent ON safeer.shipments(company_id,created_at DESC,id);
+CREATE INDEX shipments_dispatch ON safeer.shipments(company_id,status,origin_station_id,destination_station_id);
+CREATE INDEX shipments_driver ON safeer.shipments(company_id,driver_user_id,status) WHERE driver_user_id IS NOT NULL;
+
+CREATE TABLE safeer.shipment_events(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,shipment_id uuid NOT NULL,
+ event varchar(24) NOT NULL CHECK(event IN ('requested','accepted','assigned','in_transit','at_destination','out_for_delivery','delivered','cancelled','refunded','erased')),
+ actor_id uuid REFERENCES safeer.users(id),station_id uuid,reason varchar(300),created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ FOREIGN KEY(company_id,shipment_id) REFERENCES safeer.shipments(company_id,id),
+ FOREIGN KEY(company_id,station_id) REFERENCES safeer.stations(company_id,id)
 );
-CREATE TABLE safeer.shipment_tags (
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,shipment_id uuid NOT NULL,tag_number varchar(16) NOT NULL,qr_hash char(64) NOT NULL UNIQUE,issued_by uuid NOT NULL REFERENCES safeer.users(id),issued_at timestamptz NOT NULL DEFAULT clock_timestamp(),replaced_at timestamptz,
- UNIQUE(company_id,tag_number),FOREIGN KEY(company_id,shipment_id) REFERENCES safeer.shipments(company_id,id)
-);
-CREATE UNIQUE INDEX shipment_tags_current ON safeer.shipment_tags(company_id,shipment_id) WHERE replaced_at IS NULL;
-CREATE TABLE safeer.shipment_events (
- id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,company_id uuid NOT NULL,shipment_id uuid NOT NULL,
- event varchar(20) NOT NULL CHECK(event IN ('received','tagged','tag_replaced','moved','corrected','delivered','returned','exception_reported','exception_resolved')),
- from_state varchar(10),to_state varchar(10),actor_id uuid NOT NULL REFERENCES safeer.users(id),reason varchar(300),created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- FOREIGN KEY(company_id,shipment_id) REFERENCES safeer.shipments(company_id,id)
-);
-CREATE INDEX shipment_events_parcel ON safeer.shipment_events(company_id,shipment_id,created_at);
-CREATE TABLE safeer.shipment_exceptions (
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,shipment_id uuid NOT NULL,kind varchar(10) NOT NULL CHECK(kind IN ('damaged','missing','wrong_bus','other')),note varchar(300),reported_by uuid NOT NULL REFERENCES safeer.users(id),reported_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- resolved_by uuid REFERENCES safeer.users(id),resolved_at timestamptz,outcome varchar(10) CHECK(outcome IN ('found','settled','closed')),resolution_note varchar(300),
- CHECK((resolved_at IS NULL)=(resolved_by IS NULL)),CHECK((resolved_at IS NULL)=(outcome IS NULL)),
- UNIQUE(company_id,id),FOREIGN KEY(company_id,shipment_id) REFERENCES safeer.shipments(company_id,id)
-);
-CREATE UNIQUE INDEX shipment_exceptions_open ON safeer.shipment_exceptions(company_id,shipment_id) WHERE resolved_at IS NULL;
--- The fee is taken into the operator's open cash session, exactly like a ticket payment.
-CREATE TABLE safeer.shipment_payments (
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,shipment_id uuid NOT NULL,session_id uuid NOT NULL,method varchar(14) NOT NULL CHECK(method IN ('cash','bank_transfer','mobile_wallet')),method_reference varchar(100),
- amount_minor integer NOT NULL CHECK(amount_minor>0),currency varchar(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}$'),taken_by uuid NOT NULL REFERENCES safeer.users(id),created_at timestamptz NOT NULL DEFAULT clock_timestamp(),receipt_number varchar(16) NOT NULL,
- CHECK(method='cash' OR method_reference IS NOT NULL),
- UNIQUE(company_id,id),UNIQUE(company_id,shipment_id),UNIQUE(company_id,receipt_number),
- FOREIGN KEY(company_id,shipment_id) REFERENCES safeer.shipments(company_id,id),FOREIGN KEY(company_id,session_id) REFERENCES safeer.cash_sessions(company_id,id)
+CREATE INDEX shipment_events_history ON safeer.shipment_events(company_id,shipment_id,created_at,id);
+
+CREATE TABLE safeer.shipment_payments(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,shipment_id uuid NOT NULL,session_id uuid NOT NULL,
+ method varchar(14) NOT NULL CHECK(method IN ('cash','bank_transfer','mobile_wallet')),method_reference varchar(100),
+ amount_minor integer NOT NULL CHECK(amount_minor>0),currency varchar(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}$'),
+ taken_by uuid NOT NULL REFERENCES safeer.users(id),created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ key_hash char(64) NOT NULL,request_hash char(64) NOT NULL,
+ CHECK(method='cash' OR method_reference IS NOT NULL),UNIQUE(company_id,id),UNIQUE(company_id,shipment_id),UNIQUE(company_id,key_hash),
+ FOREIGN KEY(company_id,shipment_id) REFERENCES safeer.shipments(company_id,id),
+ FOREIGN KEY(company_id,session_id) REFERENCES safeer.cash_sessions(company_id,id)
 );
 CREATE INDEX shipment_payments_session ON safeer.shipment_payments(company_id,session_id);
-CREATE INDEX shipment_payments_posted ON safeer.shipment_payments(company_id,created_at DESC,id);
-CREATE INDEX shipment_payments_global_posted ON safeer.shipment_payments(created_at,company_id);
-DO $$
-DECLARE t text;
-BEGIN
- FOREACH t IN ARRAY ARRAY['shipment_prices','shipments','shipment_items','shipment_tags','shipment_events','shipment_exceptions','shipment_payments'] LOOP
-  EXECUTE format('ALTER TABLE safeer.%I ENABLE ROW LEVEL SECURITY',t);EXECUTE format('REVOKE ALL ON safeer.%I FROM PUBLIC',t);
+
+CREATE TABLE safeer.shipment_receipts(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,payment_id uuid NOT NULL,
+ receipt_number varchar(16) NOT NULL,issued_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ UNIQUE(company_id,payment_id),UNIQUE(company_id,receipt_number),
+ FOREIGN KEY(company_id,payment_id) REFERENCES safeer.shipment_payments(company_id,id)
+);
+
+CREATE TABLE safeer.shipment_refunds(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,shipment_id uuid NOT NULL,payment_id uuid NOT NULL,session_id uuid NOT NULL,
+ refund_number varchar(16) NOT NULL,method varchar(14) NOT NULL CHECK(method IN ('cash','bank_transfer','mobile_wallet')),
+ method_reference varchar(100),amount_minor integer NOT NULL CHECK(amount_minor>0),currency varchar(3) NOT NULL,
+ refunded_by uuid NOT NULL REFERENCES safeer.users(id),created_at timestamptz NOT NULL DEFAULT clock_timestamp(),reason varchar(300) NOT NULL,
+ key_hash char(64) NOT NULL,request_hash char(64) NOT NULL,
+ CHECK(method='cash' OR method_reference IS NOT NULL),UNIQUE(company_id,payment_id),UNIQUE(company_id,refund_number),UNIQUE(company_id,key_hash),
+ FOREIGN KEY(company_id,shipment_id) REFERENCES safeer.shipments(company_id,id),
+ FOREIGN KEY(company_id,payment_id) REFERENCES safeer.shipment_payments(company_id,id),
+ FOREIGN KEY(company_id,session_id) REFERENCES safeer.cash_sessions(company_id,id)
+);
+CREATE INDEX shipment_refunds_session ON safeer.shipment_refunds(company_id,session_id);
+
+DO $$ DECLARE t text; BEGIN
+ FOREACH t IN ARRAY ARRAY['company_shipment_settings','shipments','shipment_events','shipment_payments','shipment_receipts','shipment_refunds'] LOOP
+  EXECUTE format('ALTER TABLE safeer.%I ENABLE ROW LEVEL SECURITY',t);
+  EXECUTE format('REVOKE ALL ON safeer.%I FROM PUBLIC',t);
  END LOOP;
 END $$;
 
--- History is append-only. Erasure may clear personal text; a tag may only be marked replaced.
-CREATE FUNCTION safeer.shipment_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
- IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Immutable shipment history' USING ERRCODE='42501'; END IF;
- IF TG_TABLE_NAME IN ('shipment_items','shipment_payments') THEN
-  IF TG_TABLE_NAME='shipment_items' AND to_jsonb(NEW)->>'description' IS NULL AND (to_jsonb(NEW)-'description') IS NOT DISTINCT FROM (to_jsonb(OLD)-'description') THEN RETURN NEW; END IF;
- ELSIF TG_TABLE_NAME='shipment_events' THEN
-  IF to_jsonb(NEW)->>'reason' IS NULL AND (to_jsonb(NEW)-'reason') IS NOT DISTINCT FROM (to_jsonb(OLD)-'reason') THEN RETURN NEW; END IF;
- ELSIF TG_TABLE_NAME='shipment_tags' THEN
-  IF to_jsonb(OLD)->>'replaced_at' IS NULL AND (to_jsonb(NEW)-'replaced_at') IS NOT DISTINCT FROM (to_jsonb(OLD)-'replaced_at') THEN RETURN NEW; END IF;
- ELSIF TG_TABLE_NAME='shipment_exceptions' THEN
-  IF to_jsonb(OLD)->>'resolved_at' IS NULL AND (to_jsonb(NEW)-ARRAY['resolved_by','resolved_at','outcome','resolution_note','note']) IS NOT DISTINCT FROM (to_jsonb(OLD)-ARRAY['resolved_by','resolved_at','outcome','resolution_note','note']) THEN RETURN NEW; END IF;
-  IF to_jsonb(NEW)->>'note' IS NULL AND to_jsonb(NEW)->>'resolution_note' IS NULL AND (to_jsonb(NEW)-ARRAY['note','resolution_note']) IS NOT DISTINCT FROM (to_jsonb(OLD)-ARRAY['note','resolution_note']) THEN RETURN NEW; END IF;
- ELSE
-  IF (to_jsonb(NEW)-ARRAY['lifecycle','version','delivered_by','delivered_at','sender_name','sender_mobile','receiver_name','receiver_mobile','erased_at']) IS NOT DISTINCT FROM (to_jsonb(OLD)-ARRAY['lifecycle','version','delivered_by','delivered_at','sender_name','sender_mobile','receiver_name','receiver_mobile','erased_at'])
-   AND (OLD.erased_at IS NULL OR NEW.erased_at IS NOT DISTINCT FROM OLD.erased_at)
-   AND (NEW.erased_at IS NULL OR (NEW.sender_name IS NULL AND NEW.sender_mobile IS NULL AND NEW.receiver_name IS NULL AND NEW.receiver_mobile IS NULL))
-   AND (NEW.erased_at IS NOT NULL OR ((NEW.sender_name,NEW.sender_mobile,NEW.receiver_name,NEW.receiver_mobile) IS NOT DISTINCT FROM (OLD.sender_name,OLD.sender_mobile,OLD.receiver_name,OLD.receiver_mobile))) THEN RETURN NEW; END IF;
- END IF;
- RAISE EXCEPTION 'Immutable shipment history' USING ERRCODE='42501';
-END $$;
-DO $$
-DECLARE t text;
-BEGIN
- FOREACH t IN ARRAY ARRAY['shipments','shipment_items','shipment_tags','shipment_events','shipment_exceptions','shipment_payments'] LOOP
-  EXECUTE format('CREATE TRIGGER shipment_guard BEFORE UPDATE OR DELETE ON safeer.%I FOR EACH ROW EXECUTE FUNCTION safeer.shipment_guard()',t);
- END LOOP;
-END $$;
+ALTER TABLE safeer.document_sequences DROP CONSTRAINT document_sequences_document_type_check;
+ALTER TABLE safeer.document_sequences ADD CONSTRAINT document_sequences_document_type_check CHECK(document_type IN ('ticket','receipt','refund','luggage','tag','ship_receipt','ship_refund'));
 
-CREATE FUNCTION safeer.shipment_status(s safeer.shipments) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT CASE WHEN EXISTS(SELECT 1 FROM safeer.shipment_exceptions e WHERE e.company_id=s.company_id AND e.shipment_id=s.id AND e.resolved_at IS NULL) THEN 'exception_reported' ELSE s.lifecycle END
-$$;
-CREATE FUNCTION safeer.shipment_name(value text) RETURNS text LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT lower(regexp_replace(btrim(value),'\s+',' ','g'))
-$$;
--- Staff view: everything needed at the counter. Erased shipments keep only operational facts.
-CREATE FUNCTION safeer.shipment_row(s safeer.shipments) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT jsonb_build_object('id',s.id,'number',s.shipment_number,'trackingCode',s.tracking_code,'tripId',s.trip_id,'status',safeer.shipment_status(s),'lifecycle',s.lifecycle,'version',s.version,
-  'routeNameEn',t.route_name_en,'routeNameAr',t.route_name_ar,'departureAt',t.departure_at,'arrivalAt',t.arrival_at,'timezone',t.timezone,'tripStatus',t.status,
-  'originId',s.origin_station_id,'originEn',o.name_en,'originAr',o.name_ar,'destinationId',s.destination_station_id,'destinationEn',d.name_en,'destinationAr',d.name_ar,
-  'senderName',s.sender_name,'senderMobile',s.sender_mobile,'receiverName',s.receiver_name,'receiverMobile',s.receiver_mobile,'detailsErased',s.erased_at IS NOT NULL,
-  'itemCount',s.item_count,'amountMinor',s.amount_minor,'currency',s.currency,'createdAt',s.created_at,'deliveredAt',s.delivered_at,
-  'items',(SELECT coalesce(jsonb_agg(jsonb_build_object('category',i.category,'description',i.description,'weightGrams',i.weight_grams,'priceMinor',i.price_minor) ORDER BY i.position),'[]'::jsonb) FROM safeer.shipment_items i WHERE i.company_id=s.company_id AND i.shipment_id=s.id),
-  'payment',(SELECT jsonb_build_object('method',p.method,'receiptNumber',p.receipt_number,'at',p.created_at) FROM safeer.shipment_payments p WHERE p.company_id=s.company_id AND p.shipment_id=s.id),
-  'tagNumber',(SELECT g.tag_number FROM safeer.shipment_tags g WHERE g.company_id=s.company_id AND g.shipment_id=s.id AND g.replaced_at IS NULL),
-  'exception',(SELECT jsonb_build_object('id',e.id,'kind',e.kind,'note',e.note,'reportedAt',e.reported_at) FROM safeer.shipment_exceptions e WHERE e.company_id=s.company_id AND e.shipment_id=s.id AND e.resolved_at IS NULL),
-  'events',(SELECT coalesce(jsonb_agg(jsonb_build_object('event',v.event,'from',v.from_state,'to',v.to_state,'reason',v.reason,'at',v.created_at) ORDER BY v.created_at,v.id),'[]'::jsonb) FROM safeer.shipment_events v WHERE v.company_id=s.company_id AND v.shipment_id=s.id))
- FROM safeer.trips t JOIN safeer.stations o ON (o.company_id,o.id)=(s.company_id,s.origin_station_id) JOIN safeer.stations d ON (d.company_id,d.id)=(s.company_id,s.destination_station_id)
- WHERE (t.company_id,t.id)=(s.company_id,s.trip_id)
+CREATE FUNCTION safeer.shipment_public_options() RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT jsonb_build_object('companies',coalesce(jsonb_agg(jsonb_build_object('id',x.id,'slug',x.slug,'nameEn',x.name_en,'nameAr',x.name_ar,'priceMinor',x.price_minor,'currency',x.currency,'stations',x.stations) ORDER BY x.name_en,x.id),'[]'::jsonb))
+ FROM (SELECT c.id,c.slug,c.name_en,c.name_ar,s.price_minor,s.currency,
+   (SELECT coalesce(jsonb_agg(jsonb_build_object('id',st.id,'nameEn',st.name_en,'nameAr',st.name_ar,'cityId',st.city_id) ORDER BY st.name_en,st.id),'[]'::jsonb)
+   FROM safeer.stations st
+   WHERE st.company_id=c.id AND st.active) AS stations
+  FROM safeer.companies c JOIN safeer.company_shipment_settings s ON s.company_id=c.id
+  WHERE c.status='approved' AND c.business_type='shipping' AND s.enabled) x
 $$;
 
-CREATE FUNCTION safeer.shipment_options(cid uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+REVOKE ALL ON FUNCTION safeer.shipment_public_options() FROM PUBLIC;
+
+CREATE FUNCTION safeer.shipment_public_row(cid uuid,sid uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT jsonb_build_object('reference',s.reference,'status',s.status,'deliveryMethod',s.delivery_method,
+  'originStation',o.name_en,'originStationAr',o.name_ar,'destinationStation',d.name_en,'destinationStationAr',d.name_ar,
+  'itemCount',s.item_count,'priceMinor',s.price_per_item_minor,'amountMinor',s.amount_minor,'currency',s.currency,
+  'createdAt',s.created_at,'acceptedAt',s.accepted_at,'transportStartedAt',s.transport_started_at,'deliveredAt',s.delivered_at,
+  'events',coalesce((SELECT jsonb_agg(jsonb_build_object('event',e.event,'at',e.created_at) ORDER BY e.created_at,e.id) FROM safeer.shipment_events e WHERE e.company_id=cid AND e.shipment_id=sid),'[]'::jsonb))
+ FROM safeer.shipments s JOIN safeer.stations o ON (o.company_id,o.id)=(s.company_id,s.origin_station_id)
+ JOIN safeer.stations d ON (d.company_id,d.id)=(s.company_id,s.destination_station_id) WHERE s.company_id=cid AND s.id=sid
+$$;
+CREATE FUNCTION safeer.shipment_staff_row(cid uuid,sid uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT safeer.shipment_public_row(cid,sid)||jsonb_build_object('id',s.id,'senderName',s.sender_name,'senderMobile',s.sender_mobile,
+  'receiverName',s.receiver_name,'receiverMobile',s.receiver_mobile,'deliveryAddress',s.delivery_address,
+  'description',s.description,'weightGrams',s.weight_grams,'version',s.version,'driverUserId',s.driver_user_id,
+  'payment',(SELECT jsonb_build_object('method',p.method,'amountMinor',p.amount_minor,'currency',p.currency,'receiptNumber',r.receipt_number,'at',p.created_at)
+   FROM safeer.shipment_payments p JOIN safeer.shipment_receipts r ON (r.company_id,r.payment_id)=(p.company_id,p.id) WHERE p.company_id=cid AND p.shipment_id=sid),
+  'refund',(SELECT jsonb_build_object('number',f.refund_number,'amountMinor',f.amount_minor,'currency',f.currency,'reason',f.reason,'at',f.created_at) FROM safeer.shipment_refunds f WHERE f.company_id=cid AND f.shipment_id=sid))
+ FROM safeer.shipments s WHERE s.company_id=cid AND s.id=sid
+$$;
+
+CREATE FUNCTION safeer.shipment_settings(cid uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE x safeer.company_shipment_settings%ROWTYPE;
 BEGIN
- IF NOT (safeer.company_has(cid,'company.shipments.operate') OR safeer.company_has(cid,'company.shipments.prices') OR safeer.company_has(cid,'company.shipments.resolve')) THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- RETURN jsonb_build_object(
-  'prices',(SELECT coalesce(jsonb_agg(jsonb_build_object('category',p.category,'priceMinor',p.price_minor,'currency',p.currency,'active',p.active,'version',p.version) ORDER BY p.category),'[]'::jsonb) FROM safeer.shipment_prices p WHERE p.company_id=cid),
-  'stations',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',s.id,'nameEn',s.name_en,'nameAr',s.name_ar) ORDER BY s.name_en),'[]'::jsonb) FROM safeer.stations s WHERE s.company_id=cid AND s.active),
-  'trips',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',t.id,'routeNameEn',t.route_name_en,'routeNameAr',t.route_name_ar,'departureAt',t.departure_at,'timezone',t.timezone) ORDER BY t.departure_at),'[]'::jsonb) FROM (SELECT * FROM safeer.trips WHERE company_id=cid AND status='published' AND departure_at>clock_timestamp() ORDER BY departure_at LIMIT 100) t),
-  'session',(SELECT jsonb_build_object('id',s.id,'stationId',s.station_id,'currency',s.currency) FROM safeer.cash_sessions s WHERE s.company_id=cid AND s.opened_by=safeer.company_actor() AND s.closed_at IS NULL));
+ IF NOT safeer.company_can(cid,'company.shipments.read') THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
+ SELECT * INTO x FROM safeer.company_shipment_settings WHERE company_id=cid;
+ RETURN jsonb_build_object('enabled',coalesce(x.enabled,false),'priceMinor',x.price_minor,'currency',x.currency,'version',coalesce(x.version,0),
+  'canManage',safeer.company_can(cid,'company.shipments.manage'));
 END $$;
 
-CREATE FUNCTION safeer.shipment_price_save(cid uuid,actor uuid,p_category text,p_price integer,p_active boolean,p_version integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE p safeer.shipment_prices%ROWTYPE; cur text;
+CREATE FUNCTION safeer.shipment_public_create(cid uuid,origin uuid,destination uuid,method text,sender text,sender_phone text,receiver text,receiver_phone text,address text,items integer,description text,weight integer,ref text,access char(64),request char(64)) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE co safeer.companies%ROWTYPE; cfg safeer.company_shipment_settings%ROWTYPE; s safeer.shipments%ROWTYPE; result jsonb;
 BEGIN
- IF actor IS DISTINCT FROM safeer.company_actor() THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- IF NOT safeer.company_has(cid,'company.shipments.prices') THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- SELECT * INTO p FROM safeer.shipment_prices WHERE company_id=cid AND category=p_category FOR UPDATE;
- IF NOT FOUND THEN
-  IF p_version IS NOT NULL THEN RAISE EXCEPTION 'STALE_VERSION' USING ERRCODE='P0001'; END IF;
-  SELECT coalesce((SELECT currency FROM safeer.trips WHERE company_id=cid ORDER BY departure_at DESC LIMIT 1),'SDG') INTO cur;
-  INSERT INTO safeer.shipment_prices(company_id,category,price_minor,currency,active,updated_by) VALUES(cid,p_category,p_price,cur,p_active,actor) RETURNING * INTO p;
- ELSE
-  IF p.version IS DISTINCT FROM p_version THEN RAISE EXCEPTION 'STALE_VERSION' USING ERRCODE='P0001'; END IF;
-  UPDATE safeer.shipment_prices SET price_minor=p_price,active=p_active,updated_by=actor,updated_at=clock_timestamp(),version=version+1 WHERE company_id=cid AND category=p_category RETURNING * INTO p;
- END IF;
- INSERT INTO safeer.company_audit(id,company_id,actor_id,action,target_id) VALUES(gen_random_uuid(),cid,actor,'shipment.price_saved',cid);
- RETURN jsonb_build_object('category',p.category,'priceMinor',p.price_minor,'currency',p.currency,'active',p.active,'version',p.version);
+ IF method NOT IN ('pickup','doorstep','staff') OR items NOT BETWEEN 1 AND 20 OR length(btrim(sender)) NOT BETWEEN 2 AND 100 OR length(btrim(receiver)) NOT BETWEEN 2 AND 100 OR sender_phone !~ '^\+[1-9][0-9]{7,14}$' OR receiver_phone !~ '^\+[1-9][0-9]{7,14}$' OR length(btrim(description)) NOT BETWEEN 1 AND 300 OR weight NOT BETWEEN 1 AND 500000 OR (method='doorstep' AND length(btrim(address)) NOT BETWEEN 5 AND 300) OR (method<>'doorstep' AND address IS NOT NULL) OR ref !~ '^SH-[2-9A-HJ-NP-Z]{8}$' THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='P0001'; END IF;
+ SELECT * INTO s FROM safeer.shipments WHERE company_id=cid AND request_hash=request;
+ IF FOUND THEN RETURN jsonb_build_object('id',s.id,'reference',s.reference,'status',s.status,'priceMinor',s.price_per_item_minor,'amountMinor',s.amount_minor,'currency',s.currency); END IF;
+ SELECT * INTO co FROM safeer.companies WHERE id=cid AND status='approved';
+ SELECT * INTO cfg FROM safeer.company_shipment_settings WHERE company_id=cid AND enabled;
+ IF co.id IS NULL OR co.business_type<>'shipping' OR cfg.company_id IS NULL OR origin=destination OR NOT EXISTS(SELECT 1 FROM safeer.stations WHERE company_id=cid AND id=origin AND active) OR NOT EXISTS(SELECT 1 FROM safeer.stations WHERE company_id=cid AND id=destination AND active) THEN RAISE EXCEPTION 'SHIPMENT_UNAVAILABLE' USING ERRCODE='P0001'; END IF;
+ INSERT INTO safeer.shipments(id,company_id,reference,access_hash,request_hash,origin_station_id,destination_station_id,delivery_method,sender_name,sender_mobile,receiver_name,receiver_mobile,delivery_address,item_count,description,weight_grams,price_per_item_minor,amount_minor,currency)
+ VALUES(gen_random_uuid(),cid,ref,access,request,origin,destination,method,btrim(sender),sender_phone,btrim(receiver),receiver_phone,address,items,btrim(description),weight,cfg.price_minor,cfg.price_minor*items,cfg.currency) RETURNING * INTO s;
+ INSERT INTO safeer.shipment_events(company_id,shipment_id,event) VALUES(cid,s.id,'requested');
+ result:=jsonb_build_object('id',s.id,'reference',s.reference,'status',s.status,'priceMinor',s.price_per_item_minor,'amountMinor',s.amount_minor,'currency',s.currency);
+ RETURN result;
 END $$;
 
--- Shipment, items, payment and receipt commit together. A repeated key returns the original.
-CREATE FUNCTION safeer.shipment_create(cid uuid,actor uuid,p_trip uuid,p_destination uuid,p_sender_name text,p_sender_mobile text,p_receiver_name text,p_receiver_mobile text,p_items jsonb,p_method text,p_reference text,p_declared boolean,p_code text,p_key text,p_request text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE s safeer.cash_sessions%ROWTYPE; t safeer.trips%ROWTYPE; x safeer.shipments%ROWTYPE; pay safeer.company_payment_settings%ROWTYPE; n integer; total bigint; missing integer;
+CREATE FUNCTION safeer.shipment_public_read(ref text,access char(64)) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE s safeer.shipments%ROWTYPE;
 BEGIN
- IF actor IS DISTINCT FROM safeer.company_actor() THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- IF NOT safeer.company_has(cid,'company.shipments.operate') THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- SELECT * INTO x FROM safeer.shipments WHERE company_id=cid AND key_hash=p_key;
- IF FOUND THEN
-  IF x.request_hash<>p_request THEN RAISE EXCEPTION 'IDEMPOTENCY_CONFLICT' USING ERRCODE='P0001'; END IF;
-  RETURN safeer.shipment_row(x);
- END IF;
- IF NOT p_declared THEN RAISE EXCEPTION 'CONTENTS_NOT_DECLARED' USING ERRCODE='P0001'; END IF;
- SELECT * INTO s FROM safeer.cash_sessions WHERE company_id=cid AND opened_by=actor AND closed_at IS NULL FOR SHARE;
+ SELECT * INTO s FROM safeer.shipments WHERE reference=ref AND access_hash=access;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ RETURN safeer.shipment_public_row(s.company_id,s.id);
+END $$;
+
+CREATE FUNCTION safeer.shipment_public_cancel(ref text,access char(64)) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE s safeer.shipments%ROWTYPE;
+BEGIN
+ SELECT * INTO s FROM safeer.shipments WHERE reference=ref AND access_hash=access FOR UPDATE;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ IF s.status='cancelled' THEN RETURN safeer.shipment_public_row(s.company_id,s.id); END IF;
+ IF s.status<>'requested' OR s.transport_started_at IS NOT NULL THEN RAISE EXCEPTION 'SHIPMENT_CANNOT_CANCEL' USING ERRCODE='P0001'; END IF;
+ UPDATE safeer.shipments SET status='cancelled',cancelled_at=clock_timestamp(),version=version+1 WHERE company_id=s.company_id AND id=s.id RETURNING * INTO s;
+ INSERT INTO safeer.shipment_events(company_id,shipment_id,event) VALUES(s.company_id,s.id,'cancelled');
+ RETURN safeer.shipment_public_row(s.company_id,s.id);
+END $$;
+
+CREATE FUNCTION safeer.shipment_staff_list(cid uuid,q text) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE result jsonb;
+BEGIN
+ IF NOT safeer.company_can(cid,'company.shipments.read') THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
+ IF q IS NOT NULL AND q !~ '^SH-[2-9A-HJ-NP-Z]{8}$' THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='P0001'; END IF;
+ SELECT jsonb_build_object('items',coalesce(jsonb_agg(safeer.shipment_staff_row(cid,x.id) ORDER BY x.created_at DESC,x.id),'[]'::jsonb),
+  'canManage',safeer.company_can(cid,'company.shipments.manage'),'canRefund',safeer.company_can(cid,'company.shipments.refund')) INTO result
+ FROM (SELECT s.* FROM safeer.shipments s JOIN safeer.stations st ON (st.company_id,st.id)=(s.company_id,s.origin_station_id)
+  WHERE s.company_id=cid AND (q IS NULL OR s.reference=q) AND safeer.company_can(cid,'company.shipments.read',st.branch_id,st.id)
+  ORDER BY s.created_at DESC,s.id LIMIT 200) x;
+ RETURN result;
+END $$;
+
+CREATE FUNCTION safeer.shipment_staff_detail(cid uuid,sid uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE s safeer.shipments%ROWTYPE; st safeer.stations%ROWTYPE;
+BEGIN
+ IF NOT safeer.company_can(cid,'company.shipments.read') THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
+ SELECT * INTO s FROM safeer.shipments WHERE company_id=cid AND id=sid;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ SELECT * INTO st FROM safeer.stations WHERE company_id=cid AND id=s.origin_station_id;
+ IF NOT safeer.company_can(cid,'company.shipments.read',st.branch_id,st.id) THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
+ RETURN safeer.shipment_staff_row(cid,sid)||jsonb_build_object('canManage',safeer.company_can(cid,'company.shipments.manage',st.branch_id,st.id),
+  'canRefund',safeer.company_can(cid,'company.shipments.refund',st.branch_id,st.id));
+END $$;
+
+CREATE FUNCTION safeer.shipment_settings_save(cid uuid,actor uuid,p_enabled boolean,p_price integer,p_currency text,p_version integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE x safeer.company_shipment_settings%ROWTYPE;
+BEGIN
+ IF actor IS DISTINCT FROM safeer.company_actor() OR NOT safeer.company_can(cid,'company.shipments.manage') OR p_version IS NULL OR p_version<0 OR (p_enabled AND (p_price IS NULL OR p_price<1 OR p_currency !~ '^[A-Z]{3}$')) OR (NOT p_enabled AND (p_price IS NOT NULL OR p_currency IS NOT NULL)) THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='P0001'; END IF;
+ INSERT INTO safeer.company_shipment_settings(company_id,enabled,price_minor,currency,version)
+ VALUES(cid,p_enabled,p_price,p_currency,1) ON CONFLICT(company_id) DO UPDATE SET enabled=EXCLUDED.enabled,price_minor=EXCLUDED.price_minor,currency=EXCLUDED.currency,version=safeer.company_shipment_settings.version+1,updated_at=clock_timestamp()
+ WHERE safeer.company_shipment_settings.version=p_version RETURNING * INTO x;
+ IF NOT FOUND THEN RAISE EXCEPTION 'STALE_VERSION' USING ERRCODE='P0001'; END IF;
+ INSERT INTO safeer.company_audit(id,company_id,actor_id,action,target_id) VALUES(gen_random_uuid(),cid,actor,'shipment.settings_changed',cid);
+ RETURN jsonb_build_object('enabled',x.enabled,'priceMinor',x.price_minor,'currency',x.currency,'version',x.version,'canManage',true);
+END $$;
+
+CREATE FUNCTION safeer.shipment_accept(cid uuid,sid uuid,method text,method_reference text,p_key char(64),p_request char(64)) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE actor uuid:=safeer.company_actor(); s safeer.shipments%ROWTYPE; sess safeer.cash_sessions%ROWTYPE; cfg safeer.company_payment_settings%ROWTYPE; pay safeer.shipment_payments%ROWTYPE; pid uuid:=gen_random_uuid(); receipt text; st safeer.stations%ROWTYPE;
+BEGIN
+ IF NOT safeer.company_can(cid,'company.shipments.manage') OR NOT safeer.company_has(cid,'company.ticketing.operate') THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
+ SELECT * INTO pay FROM safeer.shipment_payments WHERE company_id=cid AND key_hash=p_key;
+ IF FOUND THEN IF pay.request_hash<>p_request OR pay.shipment_id<>sid THEN RAISE EXCEPTION 'IDEMPOTENCY_CONFLICT' USING ERRCODE='P0001'; END IF; RETURN safeer.shipment_staff_row(cid,sid); END IF;
+ SELECT * INTO s FROM safeer.shipments WHERE company_id=cid AND id=sid FOR UPDATE;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ SELECT * INTO st FROM safeer.stations WHERE company_id=cid AND id=s.origin_station_id;
+ IF NOT safeer.company_can(cid,'company.shipments.manage',st.branch_id,st.id) THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
+ IF s.status<>'requested' THEN RAISE EXCEPTION 'SHIPMENT_STATE' USING ERRCODE='P0001'; END IF;
+ SELECT * INTO sess FROM safeer.cash_sessions WHERE company_id=cid AND opened_by=actor AND closed_at IS NULL;
+ IF NOT FOUND OR sess.station_id<>s.origin_station_id THEN RAISE EXCEPTION 'NO_OPEN_SESSION' USING ERRCODE='P0001'; END IF;
+ IF NOT safeer.company_can(cid,'company.ticketing.operate',sess.branch_id,sess.station_id) OR sess.currency<>s.currency THEN RAISE EXCEPTION 'CURRENCY_MISMATCH' USING ERRCODE='P0001'; END IF;
+ SELECT * INTO cfg FROM safeer.company_payment_settings WHERE company_id=cid;
+ IF method NOT IN ('cash','bank_transfer','mobile_wallet') OR (method='bank_transfer' AND NOT coalesce(cfg.bank_transfer,false)) OR (method='mobile_wallet' AND NOT coalesce(cfg.mobile_wallet,false)) THEN RAISE EXCEPTION 'METHOD_DISABLED' USING ERRCODE='P0001'; END IF;
+ IF (method='cash' AND method_reference IS NOT NULL) OR (method<>'cash' AND (method_reference IS NULL OR length(btrim(method_reference)) NOT BETWEEN 1 AND 100)) THEN RAISE EXCEPTION 'REFERENCE_REQUIRED' USING ERRCODE='P0001'; END IF;
+ PERFORM 1 FROM safeer.cash_sessions WHERE company_id=cid AND id=sess.id AND closed_at IS NULL FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'NO_OPEN_SESSION' USING ERRCODE='P0001'; END IF;
- IF NOT safeer.company_can(cid,'company.shipments.operate',s.branch_id,s.station_id) THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- SELECT * INTO t FROM safeer.trips WHERE company_id=cid AND id=p_trip FOR NO KEY UPDATE;
- IF NOT FOUND OR t.status<>'published' OR t.departure_at<=clock_timestamp() THEN RAISE EXCEPTION 'TRIP_NOT_BOOKABLE' USING ERRCODE='P0001'; END IF;
- IF p_destination=s.station_id OR NOT EXISTS(SELECT 1 FROM safeer.stations WHERE company_id=cid AND id=p_destination AND active) THEN RAISE EXCEPTION 'INVALID_DESTINATION' USING ERRCODE='P0001'; END IF;
- SELECT * INTO pay FROM safeer.company_payment_settings WHERE company_id=cid;
- IF (p_method='bank_transfer' AND NOT COALESCE(pay.bank_transfer,false)) OR (p_method='mobile_wallet' AND NOT COALESCE(pay.mobile_wallet,false)) THEN RAISE EXCEPTION 'METHOD_DISABLED' USING ERRCODE='P0001'; END IF;
- n:=jsonb_array_length(p_items);
- IF n NOT BETWEEN 1 AND 20 THEN RAISE EXCEPTION 'INVALID_ITEMS' USING ERRCODE='P0001'; END IF;
- SELECT count(*) INTO missing FROM jsonb_to_recordset(p_items) AS i(category text) LEFT JOIN safeer.shipment_prices p ON p.company_id=cid AND p.category=i.category AND p.active AND p.currency=s.currency WHERE p.category IS NULL;
- IF missing>0 THEN RAISE EXCEPTION 'PRICE_MISSING' USING ERRCODE='P0001'; END IF;
- SELECT sum(p.price_minor) INTO total FROM jsonb_to_recordset(p_items) AS i(category text) JOIN safeer.shipment_prices p ON p.company_id=cid AND p.category=i.category;
- IF total>2000000000 THEN RAISE EXCEPTION 'INVALID_ITEMS' USING ERRCODE='P0001'; END IF;
- INSERT INTO safeer.shipments(company_id,shipment_number,tracking_code,trip_id,origin_station_id,destination_station_id,sender_name,sender_mobile,receiver_name,receiver_mobile,item_count,amount_minor,currency,contents_declared,created_by,erase_at,key_hash,request_hash)
-  VALUES(cid,safeer.next_document(cid,'shipment','SHP'),p_code,t.id,s.station_id,p_destination,p_sender_name,p_sender_mobile,p_receiver_name,p_receiver_mobile,n,total,s.currency,true,actor,t.arrival_at+interval '90 days',p_key,p_request) RETURNING * INTO x;
- INSERT INTO safeer.shipment_items(company_id,shipment_id,position,category,description,weight_grams,price_minor)
-  SELECT cid,x.id,i.ord,i.category,i.description,i.grams,p.price_minor FROM ROWS FROM(jsonb_to_recordset(p_items) AS (category text,description text,grams integer)) WITH ORDINALITY AS i(category,description,grams,ord)
-  JOIN safeer.shipment_prices p ON p.company_id=cid AND p.category=i.category;
- INSERT INTO safeer.shipment_payments(company_id,shipment_id,session_id,method,method_reference,amount_minor,currency,taken_by,receipt_number)
-  VALUES(cid,x.id,s.id,p_method,p_reference,total,s.currency,actor,safeer.next_document(cid,'receipt','RCP'));
- INSERT INTO safeer.shipment_events(company_id,shipment_id,event,to_state,actor_id) VALUES(cid,x.id,'received','received',actor);
- INSERT INTO safeer.company_audit(id,company_id,actor_id,action,target_id,branch_id,station_id) VALUES(gen_random_uuid(),cid,actor,'shipment.received',x.id,s.branch_id,s.station_id);
- RETURN safeer.shipment_row(x);
+ INSERT INTO safeer.shipment_payments(id,company_id,shipment_id,session_id,method,method_reference,amount_minor,currency,taken_by,key_hash,request_hash)
+ VALUES(pid,cid,sid,sess.id,method,method_reference,s.amount_minor,s.currency,actor,p_key,p_request);
+ receipt:=safeer.next_document(cid,'ship_receipt','SHP');
+ INSERT INTO safeer.shipment_receipts(company_id,payment_id,receipt_number) VALUES(cid,pid,receipt);
+ UPDATE safeer.shipments SET status='accepted',accepted_at=clock_timestamp(),version=version+1 WHERE company_id=cid AND id=sid RETURNING * INTO s;
+ INSERT INTO safeer.shipment_events(company_id,shipment_id,event,actor_id,station_id) VALUES(cid,sid,'accepted',actor,sess.station_id);
+ INSERT INTO safeer.company_audit(id,company_id,actor_id,action,target_id,branch_id,station_id) VALUES(gen_random_uuid(),cid,actor,'shipment.accepted',sid,sess.branch_id,sess.station_id);
+ RETURN safeer.shipment_staff_row(cid,sid);
 END $$;
 
-CREATE FUNCTION safeer.shipment_find(cid uuid,p_query text,p_token text,p_trip uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+CREATE FUNCTION safeer.shipment_counter_create(cid uuid,origin uuid,destination uuid,method text,sender text,sender_phone text,receiver text,receiver_phone text,address text,items integer,description text,weight integer,pay_method text,pay_reference text,counter_key char(64),payment_key char(64),access char(64),request char(64),ref text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE actor uuid:=safeer.company_actor(); cfg safeer.company_shipment_settings%ROWTYPE; s safeer.shipments%ROWTYPE; receipt jsonb;
 BEGIN
- IF NOT (safeer.company_has(cid,'company.shipments.operate') OR safeer.company_has(cid,'company.shipments.resolve')) THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- RETURN jsonb_build_object('items',coalesce((SELECT jsonb_agg(safeer.shipment_row(s) ORDER BY s.created_at DESC) FROM (
-  SELECT x.* FROM safeer.shipments x WHERE x.company_id=cid
-   AND (p_trip IS NULL OR x.trip_id=p_trip)
-   AND (p_query IS NULL OR x.shipment_number=p_query OR x.tracking_code=p_query
-    OR EXISTS(SELECT 1 FROM safeer.shipment_tags g WHERE g.company_id=cid AND g.shipment_id=x.id AND g.tag_number=p_query)
-    OR EXISTS(SELECT 1 FROM safeer.shipment_payments p WHERE p.company_id=cid AND p.shipment_id=x.id AND p.receipt_number=p_query))
-   AND (p_token IS NULL OR EXISTS(SELECT 1 FROM safeer.shipment_tags g WHERE g.company_id=cid AND g.shipment_id=x.id AND g.qr_hash=p_token AND g.replaced_at IS NULL))
-  ORDER BY x.created_at DESC LIMIT 50) s),'[]'::jsonb));
-END $$;
-
-CREATE FUNCTION safeer.shipment_tag(cid uuid,actor uuid,sid uuid,p_hash text,why text,p_version integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE x safeer.shipments%ROWTYPE; g safeer.shipment_tags%ROWTYPE; had boolean;
-BEGIN
- IF actor IS DISTINCT FROM safeer.company_actor() THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- IF NOT safeer.company_has(cid,'company.shipments.operate') THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- SELECT * INTO x FROM safeer.shipments WHERE company_id=cid AND id=sid FOR UPDATE;
- IF NOT FOUND THEN RETURN NULL; END IF;
- IF x.lifecycle IN ('delivered','returned','lost') THEN RAISE EXCEPTION 'SHIPMENT_STATE' USING ERRCODE='P0001'; END IF;
- had:=EXISTS(SELECT 1 FROM safeer.shipment_tags WHERE company_id=cid AND shipment_id=sid AND replaced_at IS NULL);
- IF had AND why IS NULL THEN RAISE EXCEPTION 'TAG_REASON_REQUIRED' USING ERRCODE='P0001'; END IF;
- IF had AND p_version IS DISTINCT FROM x.version THEN RAISE EXCEPTION 'STALE_VERSION' USING ERRCODE='P0001'; END IF;
- UPDATE safeer.shipment_tags SET replaced_at=clock_timestamp() WHERE company_id=cid AND shipment_id=sid AND replaced_at IS NULL;
- INSERT INTO safeer.shipment_tags(company_id,shipment_id,tag_number,qr_hash,issued_by) VALUES(cid,sid,safeer.next_document(cid,'shipment_tag','SPT'),p_hash,actor) RETURNING * INTO g;
- UPDATE safeer.shipments SET version=version+1 WHERE company_id=cid AND id=sid RETURNING * INTO x;
- INSERT INTO safeer.shipment_events(company_id,shipment_id,event,from_state,to_state,actor_id,reason) VALUES(cid,sid,CASE WHEN had THEN 'tag_replaced' ELSE 'tagged' END,x.lifecycle,x.lifecycle,actor,why);
- INSERT INTO safeer.company_audit(id,company_id,actor_id,action,target_id) VALUES(gen_random_uuid(),cid,actor,CASE WHEN had THEN 'shipment.tag_replaced' ELSE 'shipment.tagged' END,sid);
- RETURN jsonb_build_object('tagNumber',g.tag_number,'row',safeer.shipment_row(x));
-END $$;
-
--- received -> loaded -> in_transit -> arrived; loaded -> received is a correction with a reason.
-CREATE FUNCTION safeer.shipment_move(cid uuid,actor uuid,sid uuid,p_to text,why text,p_version integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE x safeer.shipments%ROWTYPE; t safeer.trips%ROWTYPE; was text; back boolean;
-BEGIN
- IF actor IS DISTINCT FROM safeer.company_actor() THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- IF NOT safeer.company_has(cid,'company.shipments.operate') THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- SELECT * INTO x FROM safeer.shipments WHERE company_id=cid AND id=sid FOR UPDATE;
- IF NOT FOUND THEN RETURN NULL; END IF;
- IF x.version<>p_version THEN RAISE EXCEPTION 'STALE_VERSION' USING ERRCODE='P0001'; END IF;
- was:=x.lifecycle;back:=was='loaded' AND p_to='received';
- IF NOT (back OR (was,p_to) IN (('received','loaded'),('loaded','in_transit'),('in_transit','arrived'))) THEN RAISE EXCEPTION 'SHIPMENT_STATE' USING ERRCODE='P0001'; END IF;
- IF back AND why IS NULL THEN RAISE EXCEPTION 'REASON_REQUIRED' USING ERRCODE='P0001'; END IF;
- IF p_to='loaded' AND NOT EXISTS(SELECT 1 FROM safeer.shipment_tags WHERE company_id=cid AND shipment_id=sid AND replaced_at IS NULL) THEN RAISE EXCEPTION 'TAG_REQUIRED' USING ERRCODE='P0001'; END IF;
- IF EXISTS(SELECT 1 FROM safeer.shipment_exceptions WHERE company_id=cid AND shipment_id=sid AND resolved_at IS NULL) AND NOT back THEN RAISE EXCEPTION 'SHIPMENT_EXCEPTION_OPEN' USING ERRCODE='P0001'; END IF;
- SELECT * INTO t FROM safeer.trips WHERE company_id=cid AND id=x.trip_id;
- IF p_to IN ('loaded','in_transit') AND t.status='canceled' THEN RAISE EXCEPTION 'SHIPMENT_STATE' USING ERRCODE='P0001'; END IF;
- IF p_to='in_transit' AND t.departure_at>clock_timestamp() THEN RAISE EXCEPTION 'SHIPMENT_NOT_DEPARTED' USING ERRCODE='P0001'; END IF;
- UPDATE safeer.shipments SET lifecycle=p_to,version=version+1 WHERE company_id=cid AND id=sid RETURNING * INTO x;
- INSERT INTO safeer.shipment_events(company_id,shipment_id,event,from_state,to_state,actor_id,reason) VALUES(cid,sid,CASE WHEN back THEN 'corrected' ELSE 'moved' END,was,p_to,actor,why);
- RETURN safeer.shipment_row(x);
-END $$;
-
--- Delivery needs the receiver's phone number and name exactly as recorded at drop-off.
-CREATE FUNCTION safeer.shipment_deliver(cid uuid,actor uuid,sid uuid,p_name text,p_mobile text,p_version integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE x safeer.shipments%ROWTYPE;
-BEGIN
- IF actor IS DISTINCT FROM safeer.company_actor() THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- IF NOT safeer.company_has(cid,'company.shipments.operate') THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- SELECT * INTO x FROM safeer.shipments WHERE company_id=cid AND id=sid FOR UPDATE;
- IF NOT FOUND THEN RETURN NULL; END IF;
- IF x.version<>p_version THEN RAISE EXCEPTION 'STALE_VERSION' USING ERRCODE='P0001'; END IF;
- IF x.lifecycle<>'arrived' THEN RAISE EXCEPTION 'SHIPMENT_STATE' USING ERRCODE='P0001'; END IF;
- IF EXISTS(SELECT 1 FROM safeer.shipment_exceptions WHERE company_id=cid AND shipment_id=sid AND resolved_at IS NULL) THEN RAISE EXCEPTION 'SHIPMENT_EXCEPTION_OPEN' USING ERRCODE='P0001'; END IF;
- IF x.erased_at IS NOT NULL OR x.receiver_mobile IS DISTINCT FROM p_mobile OR safeer.shipment_name(x.receiver_name) IS DISTINCT FROM safeer.shipment_name(p_name) THEN
-  RAISE EXCEPTION 'RECEIVER_NOT_VERIFIED' USING ERRCODE='P0001';
+ SELECT * INTO s FROM safeer.shipments WHERE company_id=cid AND request_hash=request;
+ IF FOUND THEN
+  IF s.access_hash<>access THEN RAISE EXCEPTION 'IDEMPOTENCY_CONFLICT' USING ERRCODE='P0001'; END IF;
+  RETURN safeer.shipment_staff_row(cid,s.id);
  END IF;
- UPDATE safeer.shipments SET lifecycle='delivered',delivered_by=actor,delivered_at=clock_timestamp(),version=version+1 WHERE company_id=cid AND id=sid RETURNING * INTO x;
- INSERT INTO safeer.shipment_events(company_id,shipment_id,event,from_state,to_state,actor_id) VALUES(cid,sid,'delivered','arrived','delivered',actor);
- INSERT INTO safeer.company_audit(id,company_id,actor_id,action,target_id) VALUES(gen_random_uuid(),cid,actor,'shipment.delivered',sid);
- RETURN safeer.shipment_row(x);
+ SELECT * INTO cfg FROM safeer.company_shipment_settings WHERE company_id=cid AND enabled;
+ IF NOT EXISTS(SELECT 1 FROM safeer.companies WHERE id=cid AND status='approved' AND business_type='shipping') THEN RAISE EXCEPTION 'SHIPMENT_UNAVAILABLE' USING ERRCODE='P0001'; END IF;
+ IF cfg.company_id IS NULL OR origin=destination OR NOT EXISTS(SELECT 1 FROM safeer.stations WHERE company_id=cid AND id=origin AND active) OR NOT EXISTS(SELECT 1 FROM safeer.stations WHERE company_id=cid AND id=destination AND active) THEN RAISE EXCEPTION 'SHIPMENT_UNAVAILABLE' USING ERRCODE='P0001'; END IF;
+ INSERT INTO safeer.shipments(id,company_id,reference,access_hash,request_hash,origin_station_id,destination_station_id,delivery_method,sender_name,sender_mobile,receiver_name,receiver_mobile,delivery_address,item_count,description,weight_grams,price_per_item_minor,amount_minor,currency)
+ VALUES(gen_random_uuid(),cid,ref,access,request,origin,destination,method,btrim(sender),sender_phone,btrim(receiver),receiver_phone,address,items,btrim(description),weight,cfg.price_minor,cfg.price_minor*items,cfg.currency) RETURNING * INTO s;
+ INSERT INTO safeer.shipment_events(company_id,shipment_id,event,actor_id,station_id) VALUES(cid,s.id,'requested',actor,origin);
+ receipt:=safeer.shipment_accept(cid,s.id,pay_method,pay_reference,payment_key,request);
+ RETURN receipt;
 END $$;
 
--- Before it leaves the origin office, a shipment can go back to the sender, with a reason.
-CREATE FUNCTION safeer.shipment_return(cid uuid,actor uuid,sid uuid,why text,p_version integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE x safeer.shipments%ROWTYPE;
+CREATE FUNCTION safeer.shipment_move(cid uuid,sid uuid,next_status text,why text,proof text,p_version integer,as_driver boolean) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE s safeer.shipments%ROWTYPE; actor uuid:=safeer.company_actor(); origin safeer.stations%ROWTYPE; dest safeer.stations%ROWTYPE; expected text;
 BEGIN
- IF actor IS DISTINCT FROM safeer.company_actor() THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- IF NOT safeer.company_has(cid,'company.shipments.operate') THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- SELECT * INTO x FROM safeer.shipments WHERE company_id=cid AND id=sid FOR UPDATE;
+ SELECT * INTO s FROM safeer.shipments WHERE company_id=cid AND id=sid FOR UPDATE;
  IF NOT FOUND THEN RETURN NULL; END IF;
- IF x.version<>p_version THEN RAISE EXCEPTION 'STALE_VERSION' USING ERRCODE='P0001'; END IF;
- IF x.lifecycle<>'received' THEN RAISE EXCEPTION 'SHIPMENT_STATE' USING ERRCODE='P0001'; END IF;
- IF why IS NULL THEN RAISE EXCEPTION 'REASON_REQUIRED' USING ERRCODE='P0001'; END IF;
- IF EXISTS(SELECT 1 FROM safeer.shipment_exceptions WHERE company_id=cid AND shipment_id=sid AND resolved_at IS NULL) THEN RAISE EXCEPTION 'SHIPMENT_EXCEPTION_OPEN' USING ERRCODE='P0001'; END IF;
- UPDATE safeer.shipments SET lifecycle='returned',version=version+1 WHERE company_id=cid AND id=sid RETURNING * INTO x;
- INSERT INTO safeer.shipment_events(company_id,shipment_id,event,from_state,to_state,actor_id,reason) VALUES(cid,sid,'returned','received','returned',actor,why);
- INSERT INTO safeer.company_audit(id,company_id,actor_id,action,target_id) VALUES(gen_random_uuid(),cid,actor,'shipment.returned',sid);
- RETURN safeer.shipment_row(x);
+ SELECT * INTO origin FROM safeer.stations WHERE company_id=cid AND id=s.origin_station_id;
+ SELECT * INTO dest FROM safeer.stations WHERE company_id=cid AND id=s.destination_station_id;
+ IF as_driver THEN
+  IF s.driver_user_id IS DISTINCT FROM actor OR NOT EXISTS(SELECT 1 FROM safeer.company_users m JOIN safeer.company_user_roles a ON (a.company_id,a.member_id)=(m.company_id,m.id) JOIN safeer.company_role_permissions p ON (p.company_id,p.role_id)=(a.company_id,a.role_id) JOIN safeer.company_roles r ON (r.company_id,r.id)=(a.company_id,a.role_id) WHERE m.company_id=cid AND m.user_id=actor AND m.active AND a.scope='company' AND r.active AND p.permission_code='company.shipments.drive') THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
+ ELSE
+  IF NOT safeer.company_can(cid,'company.shipments.manage',origin.branch_id,origin.id) AND NOT safeer.company_can(cid,'company.shipments.manage',dest.branch_id,dest.id) THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
+ END IF;
+ IF s.version<>p_version THEN RAISE EXCEPTION 'STALE_VERSION' USING ERRCODE='P0001'; END IF;
+ IF (s.status='accepted' AND next_status='in_transit' AND s.driver_user_id IS NOT NULL)
+ OR (s.status='in_transit' AND next_status='at_destination')
+ OR (s.status='at_destination' AND ((next_status='out_for_delivery' AND s.delivery_method='doorstep') OR (next_status='delivered' AND s.delivery_method IN ('pickup','staff'))))
+ OR (s.status='out_for_delivery' AND next_status='delivered' AND s.delivery_method='doorstep') THEN NULL;
+ ELSE RAISE EXCEPTION 'SHIPMENT_STATE' USING ERRCODE='P0001'; END IF;
+ IF next_status='delivered' AND (proof IS NULL OR proof<>s.receiver_mobile) THEN RAISE EXCEPTION 'SHIPMENT_RECIPIENT_NOT_VERIFIED' USING ERRCODE='P0001'; END IF;
+ UPDATE safeer.shipments SET status=next_status,transport_started_at=CASE WHEN next_status='in_transit' THEN clock_timestamp() ELSE transport_started_at END,
+  delivered_at=CASE WHEN next_status='delivered' THEN clock_timestamp() ELSE delivered_at END,version=version+1 WHERE company_id=cid AND id=sid RETURNING * INTO s;
+ INSERT INTO safeer.shipment_events(company_id,shipment_id,event,actor_id,station_id,reason) VALUES(cid,sid,next_status,actor,CASE WHEN next_status IN ('at_destination','delivered') THEN dest.id ELSE origin.id END,why);
+ INSERT INTO safeer.company_audit(id,company_id,actor_id,action,target_id,branch_id,station_id)
+ VALUES(gen_random_uuid(),cid,actor,'shipment.'||next_status,sid,CASE WHEN next_status IN ('at_destination','delivered') THEN dest.branch_id ELSE origin.branch_id END,CASE WHEN next_status IN ('at_destination','delivered') THEN dest.id ELSE origin.id END);
+ RETURN safeer.shipment_staff_row(cid,sid);
 END $$;
 
-CREATE FUNCTION safeer.shipment_report(cid uuid,actor uuid,sid uuid,p_kind text,p_note text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE x safeer.shipments%ROWTYPE;
-BEGIN
- IF actor IS DISTINCT FROM safeer.company_actor() THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- IF NOT (safeer.company_has(cid,'company.shipments.operate') OR safeer.company_has(cid,'company.shipments.resolve')) THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- SELECT * INTO x FROM safeer.shipments WHERE company_id=cid AND id=sid FOR UPDATE;
- IF NOT FOUND THEN RETURN NULL; END IF;
- IF x.lifecycle IN ('delivered','returned','lost') THEN RAISE EXCEPTION 'SHIPMENT_STATE' USING ERRCODE='P0001'; END IF;
- IF EXISTS(SELECT 1 FROM safeer.shipment_exceptions WHERE company_id=cid AND shipment_id=sid AND resolved_at IS NULL) THEN RAISE EXCEPTION 'SHIPMENT_EXCEPTION_OPEN' USING ERRCODE='P0001'; END IF;
- INSERT INTO safeer.shipment_exceptions(company_id,shipment_id,kind,note,reported_by) VALUES(cid,sid,p_kind,p_note,actor);
- UPDATE safeer.shipments SET version=version+1 WHERE company_id=cid AND id=sid RETURNING * INTO x;
- INSERT INTO safeer.shipment_events(company_id,shipment_id,event,from_state,to_state,actor_id,reason) VALUES(cid,sid,'exception_reported',x.lifecycle,x.lifecycle,actor,p_kind);
- INSERT INTO safeer.company_audit(id,company_id,actor_id,action,target_id) VALUES(gen_random_uuid(),cid,actor,'shipment.exception_reported',sid);
- RETURN safeer.shipment_row(x);
-END $$;
-
--- A missing shipment settled or closed becomes Lost; otherwise it returns to its recorded state.
-CREATE FUNCTION safeer.shipment_resolve(cid uuid,actor uuid,sid uuid,eid uuid,p_outcome text,p_note text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE x safeer.shipments%ROWTYPE; e safeer.shipment_exceptions%ROWTYPE; was text;
-BEGIN
- IF actor IS DISTINCT FROM safeer.company_actor() THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- IF NOT safeer.company_has(cid,'company.shipments.resolve') THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- SELECT * INTO x FROM safeer.shipments WHERE company_id=cid AND id=sid FOR UPDATE;
- IF NOT FOUND THEN RETURN NULL; END IF;
- SELECT * INTO e FROM safeer.shipment_exceptions WHERE company_id=cid AND id=eid AND shipment_id=sid AND resolved_at IS NULL FOR UPDATE;
- IF NOT FOUND THEN RAISE EXCEPTION 'SHIPMENT_EXCEPTION_CLOSED' USING ERRCODE='P0001'; END IF;
- UPDATE safeer.shipment_exceptions SET resolved_by=actor,resolved_at=clock_timestamp(),outcome=p_outcome,resolution_note=p_note WHERE company_id=cid AND id=eid;
- was:=x.lifecycle;
- UPDATE safeer.shipments SET lifecycle=CASE WHEN e.kind='missing' AND p_outcome IN ('settled','closed') THEN 'lost' ELSE lifecycle END,version=version+1 WHERE company_id=cid AND id=sid RETURNING * INTO x;
- INSERT INTO safeer.shipment_events(company_id,shipment_id,event,from_state,to_state,actor_id,reason) VALUES(cid,sid,'exception_resolved',was,x.lifecycle,actor,p_outcome);
- INSERT INTO safeer.company_audit(id,company_id,actor_id,action,target_id) VALUES(gen_random_uuid(),cid,actor,'shipment.exception_resolved',sid);
- RETURN safeer.shipment_row(x);
-END $$;
-
--- Public tracking by the random code printed on the receipt: status and places only, never people.
-CREATE FUNCTION safeer.public_shipment(p_code text) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT jsonb_build_object('trackingCode',s.tracking_code,'status',CASE WHEN safeer.shipment_status(s)='exception_reported' THEN 'delayed' ELSE s.lifecycle END,
-  'itemCount',s.item_count,'companyNameEn',co.name_en,'companyNameAr',co.name_ar,'originEn',o.name_en,'originAr',o.name_ar,'destinationEn',d.name_en,'destinationAr',d.name_ar,
-  'routeNameEn',t.route_name_en,'routeNameAr',t.route_name_ar,'departureAt',t.departure_at,'arrivalAt',t.arrival_at,'timezone',t.timezone,'tripCanceled',t.status='canceled',
-  'updatedAt',(SELECT max(v.created_at) FROM safeer.shipment_events v WHERE v.company_id=s.company_id AND v.shipment_id=s.id))
- FROM safeer.shipments s JOIN safeer.trips t ON (t.company_id,t.id)=(s.company_id,s.trip_id) JOIN safeer.companies co ON co.id=s.company_id
- JOIN safeer.stations o ON (o.company_id,o.id)=(s.company_id,s.origin_station_id) JOIN safeer.stations d ON (d.company_id,d.id)=(s.company_id,s.destination_station_id)
- WHERE s.tracking_code=p_code
+CREATE FUNCTION safeer.shipment_transition(cid uuid,sid uuid,next_status text,why text,proof text,p_version integer) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT safeer.shipment_move(cid,sid,next_status,why,proof,p_version,false)
 $$;
+CREATE FUNCTION safeer.shipment_driver_transition(sid uuid,next_status text,why text,proof text,p_version integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE cid uuid;
+BEGIN SELECT company_id INTO cid FROM safeer.shipments WHERE id=sid; IF cid IS NULL THEN RETURN NULL; END IF; RETURN safeer.shipment_move(cid,sid,next_status,why,proof,p_version,true); END $$;
 
--- Money: shipment fees count in the cash session, finance movements and platform totals.
+CREATE FUNCTION safeer.shipment_driver_row(cid uuid,sid uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT safeer.shipment_public_row(cid,sid)||jsonb_build_object('id',s.id,'receiverName',s.receiver_name,'receiverMobile',s.receiver_mobile,
+  'deliveryAddress',s.delivery_address,'description',s.description,'weightGrams',s.weight_grams,'version',s.version)
+ FROM safeer.shipments s WHERE s.company_id=cid AND s.id=sid
+$$;
+CREATE FUNCTION safeer.shipment_driver_list() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE actor uuid:=safeer.company_actor(); result jsonb;
+BEGIN
+ SELECT jsonb_build_object('items',coalesce(jsonb_agg(safeer.shipment_driver_row(s.company_id,s.id) ORDER BY s.created_at,s.id),'[]'::jsonb)) INTO result
+ FROM safeer.shipments s WHERE s.driver_user_id=actor AND s.status IN ('accepted','in_transit','at_destination','out_for_delivery')
+ AND EXISTS(SELECT 1 FROM safeer.company_users m JOIN safeer.company_user_roles a ON (a.company_id,a.member_id)=(m.company_id,m.id) JOIN safeer.company_role_permissions p ON (p.company_id,p.role_id)=(a.company_id,a.role_id) JOIN safeer.company_roles r ON (r.company_id,r.id)=(a.company_id,a.role_id) WHERE m.company_id=s.company_id AND m.user_id=actor AND m.active AND a.scope='company' AND r.active AND p.permission_code='company.shipments.drive');
+ RETURN result;
+END $$;
+
+CREATE FUNCTION safeer.shipment_refund(cid uuid,sid uuid,method_reference text,p_key char(64),p_request char(64),why text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE actor uuid:=safeer.company_actor(); s safeer.shipments%ROWTYPE; origin safeer.stations%ROWTYPE; sess safeer.cash_sessions%ROWTYPE; p safeer.shipment_payments%ROWTYPE; f safeer.shipment_refunds%ROWTYPE; doc text;
+BEGIN
+ IF NOT safeer.company_can(cid,'company.shipments.refund') OR NOT safeer.company_has(cid,'company.ticketing.operate') THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
+ SELECT * INTO f FROM safeer.shipment_refunds WHERE company_id=cid AND key_hash=p_key;
+ IF FOUND THEN IF f.request_hash<>p_request OR f.shipment_id<>sid THEN RAISE EXCEPTION 'IDEMPOTENCY_CONFLICT' USING ERRCODE='P0001'; END IF; RETURN safeer.shipment_staff_row(cid,sid); END IF;
+ SELECT * INTO s FROM safeer.shipments WHERE company_id=cid AND id=sid FOR UPDATE;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ SELECT * INTO origin FROM safeer.stations WHERE company_id=cid AND id=s.origin_station_id;
+ IF NOT safeer.company_can(cid,'company.shipments.refund',origin.branch_id,origin.id) OR s.status<>'accepted' OR s.transport_started_at IS NOT NULL OR length(btrim(why)) NOT BETWEEN 1 AND 300 THEN RAISE EXCEPTION 'SHIPMENT_REFUND_CLOSED' USING ERRCODE='P0001'; END IF;
+ SELECT * INTO p FROM safeer.shipment_payments WHERE company_id=cid AND shipment_id=sid;
+ SELECT * INTO sess FROM safeer.cash_sessions WHERE company_id=cid AND opened_by=actor AND closed_at IS NULL;
+ IF p.id IS NULL THEN RAISE EXCEPTION 'NOT_PAID' USING ERRCODE='P0001'; END IF;
+ IF NOT FOUND OR sess.station_id<>s.origin_station_id OR sess.currency<>p.currency THEN RAISE EXCEPTION 'NO_OPEN_SESSION' USING ERRCODE='P0001'; END IF;
+ IF NOT safeer.company_can(cid,'company.ticketing.operate',sess.branch_id,sess.station_id) THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
+ IF (p.method='cash' AND method_reference IS NOT NULL) OR (p.method<>'cash' AND (method_reference IS NULL OR length(btrim(method_reference)) NOT BETWEEN 1 AND 100)) THEN RAISE EXCEPTION 'REFERENCE_REQUIRED' USING ERRCODE='P0001'; END IF;
+ PERFORM 1 FROM safeer.cash_sessions WHERE company_id=cid AND id=sess.id AND closed_at IS NULL FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'NO_OPEN_SESSION' USING ERRCODE='P0001'; END IF;
+ doc:=safeer.next_document(cid,'ship_refund','SHR');
+ INSERT INTO safeer.shipment_refunds(company_id,shipment_id,payment_id,session_id,refund_number,method,method_reference,amount_minor,currency,refunded_by,reason,key_hash,request_hash)
+ VALUES(cid,sid,p.id,sess.id,doc,p.method,CASE WHEN p.method='cash' THEN NULL ELSE method_reference END,p.amount_minor,p.currency,actor,btrim(why),p_key,p_request);
+ UPDATE safeer.shipments SET status='cancelled',cancelled_at=clock_timestamp(),version=version+1 WHERE company_id=cid AND id=sid RETURNING * INTO s;
+ INSERT INTO safeer.shipment_events(company_id,shipment_id,event,actor_id,station_id,reason) VALUES(cid,sid,'refunded',actor,sess.station_id,btrim(why));
+ INSERT INTO safeer.company_audit(id,company_id,actor_id,action,target_id,branch_id,station_id) VALUES(gen_random_uuid(),cid,actor,'shipment.refunded',sid,sess.branch_id,sess.station_id);
+ RETURN safeer.shipment_staff_row(cid,sid);
+END $$;
+
+ALTER TABLE safeer.shipments ADD COLUMN details_erased_at timestamptz;
+ALTER TABLE safeer.shipments ALTER COLUMN sender_name DROP NOT NULL,ALTER COLUMN sender_mobile DROP NOT NULL,ALTER COLUMN receiver_name DROP NOT NULL,ALTER COLUMN receiver_mobile DROP NOT NULL,ALTER COLUMN description DROP NOT NULL;
+ALTER TABLE safeer.shipment_refunds ALTER COLUMN reason DROP NOT NULL;
+ALTER TABLE safeer.shipments ADD CONSTRAINT shipments_erasure_check CHECK((details_erased_at IS NULL AND sender_name IS NOT NULL AND sender_mobile IS NOT NULL AND receiver_name IS NOT NULL AND receiver_mobile IS NOT NULL AND description IS NOT NULL) OR (details_erased_at IS NOT NULL AND sender_name IS NULL AND sender_mobile IS NULL AND receiver_name IS NULL AND receiver_mobile IS NULL AND description IS NULL AND delivery_address IS NULL));
+
+CREATE FUNCTION safeer.erase_due_shipments() RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE s record; n integer:=0;
+BEGIN
+ FOR s IN SELECT company_id,id FROM safeer.shipments WHERE details_erased_at IS NULL AND ((status='delivered' AND delivered_at<=clock_timestamp()-interval '90 days') OR (status='cancelled' AND cancelled_at<=clock_timestamp()-interval '90 days')) ORDER BY created_at LIMIT 500 FOR UPDATE SKIP LOCKED LOOP
+  UPDATE safeer.shipments SET sender_name=NULL,sender_mobile=NULL,receiver_name=NULL,receiver_mobile=NULL,delivery_address=NULL,description=NULL,details_erased_at=clock_timestamp() WHERE company_id=s.company_id AND id=s.id;
+  UPDATE safeer.shipment_events SET reason=NULL WHERE company_id=s.company_id AND shipment_id=s.id;
+  UPDATE safeer.shipment_refunds SET reason=NULL WHERE company_id=s.company_id AND shipment_id=s.id;
+  INSERT INTO safeer.shipment_events(company_id,shipment_id,event) VALUES(s.company_id,s.id,'erased'); n:=n+1;
+ END LOOP;
+ RETURN n;
+END $$;
+
+
+CREATE FUNCTION safeer.shipment_assign(cid uuid,sid uuid,driver uuid,p_version integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE s safeer.shipments%ROWTYPE; st safeer.stations%ROWTYPE; actor uuid:=safeer.company_actor();
+BEGIN
+ SELECT * INTO s FROM safeer.shipments WHERE company_id=cid AND id=sid FOR UPDATE;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ SELECT * INTO st FROM safeer.stations WHERE company_id=cid AND id=s.origin_station_id;
+ IF NOT safeer.company_can(cid,'company.shipments.manage',st.branch_id,st.id) OR s.status<>'accepted' OR s.version<>p_version THEN RAISE EXCEPTION 'SHIPMENT_STATE' USING ERRCODE='P0001'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM safeer.company_users m JOIN safeer.company_user_roles a ON (a.company_id,a.member_id)=(m.company_id,m.id) JOIN safeer.company_role_permissions p ON (p.company_id,p.role_id)=(a.company_id,a.role_id) JOIN safeer.company_roles r ON (r.company_id,r.id)=(a.company_id,a.role_id) WHERE m.company_id=cid AND m.user_id=driver AND m.active AND a.scope='company' AND r.active AND p.permission_code='company.shipments.drive') THEN RAISE EXCEPTION 'SHIPMENT_DRIVER_REQUIRED' USING ERRCODE='P0001'; END IF;
+ UPDATE safeer.shipments SET driver_user_id=driver,version=version+1 WHERE company_id=cid AND id=sid RETURNING * INTO s;
+ INSERT INTO safeer.shipment_events(company_id,shipment_id,event,actor_id,station_id) VALUES(cid,sid,'assigned',actor,st.id);
+ INSERT INTO safeer.company_audit(id,company_id,actor_id,action,target_id,branch_id,station_id) VALUES(gen_random_uuid(),cid,actor,'shipment.assigned',sid,st.branch_id,st.id);
+ RETURN safeer.shipment_staff_row(cid,sid);
+END $$;
+
+REVOKE ALL ON FUNCTION safeer.shipment_public_row(uuid,uuid),safeer.shipment_staff_row(uuid,uuid),safeer.shipment_settings(uuid),safeer.shipment_settings_save(uuid,uuid,boolean,integer,text,integer),safeer.shipment_public_create(uuid,uuid,uuid,text,text,text,text,text,text,integer,text,integer,text,char,char),safeer.shipment_public_read(text,char),safeer.shipment_public_cancel(text,char),safeer.shipment_staff_list(uuid,text),safeer.shipment_staff_detail(uuid,uuid),safeer.shipment_accept(uuid,uuid,text,text,char,char),safeer.shipment_counter_create(uuid,uuid,uuid,text,text,text,text,text,text,integer,text,integer,text,text,char,char,char,char,text),safeer.shipment_assign(uuid,uuid,uuid,integer),safeer.shipment_move(uuid,uuid,text,text,text,integer,boolean),safeer.shipment_transition(uuid,uuid,text,text,text,integer),safeer.shipment_driver_transition(uuid,text,text,text,integer),safeer.shipment_driver_row(uuid,uuid),safeer.shipment_driver_list(),safeer.shipment_refund(uuid,uuid,text,char,char,text),safeer.erase_due_shipments() FROM PUBLIC;
+
+-- Shipment money stays in the same station sessions and finance views as other station collections.
 CREATE OR REPLACE FUNCTION safeer.session_totals(cid uuid,sid uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT jsonb_build_object('cashIn',COALESCE((SELECT sum(amount_minor) FROM safeer.payments WHERE company_id=cid AND session_id=sid AND method='cash'),0)+COALESCE((SELECT sum(amount_minor) FROM safeer.shipment_payments WHERE company_id=cid AND session_id=sid AND method='cash'),0),
-  'cashOut',COALESCE((SELECT sum(amount_minor) FROM safeer.refunds WHERE company_id=cid AND session_id=sid AND method='cash'),0),
-  'otherIn',COALESCE((SELECT sum(amount_minor) FROM safeer.payments WHERE company_id=cid AND session_id=sid AND method<>'cash'),0)+COALESCE((SELECT sum(amount_minor) FROM safeer.shipment_payments WHERE company_id=cid AND session_id=sid AND method<>'cash'),0),
-  'otherOut',COALESCE((SELECT sum(amount_minor) FROM safeer.refunds WHERE company_id=cid AND session_id=sid AND method<>'cash'),0),
+ SELECT jsonb_build_object(
+  'cashIn',coalesce((SELECT sum(amount_minor) FROM safeer.payments WHERE company_id=cid AND session_id=sid AND method='cash'),0)+coalesce((SELECT sum(amount_minor) FROM safeer.shipment_payments WHERE company_id=cid AND session_id=sid AND method='cash'),0),
+  'cashOut',coalesce((SELECT sum(amount_minor) FROM safeer.refunds WHERE company_id=cid AND session_id=sid AND method='cash'),0)+coalesce((SELECT sum(amount_minor) FROM safeer.shipment_refunds WHERE company_id=cid AND session_id=sid AND method='cash'),0),
+  'otherIn',coalesce((SELECT sum(amount_minor) FROM safeer.payments WHERE company_id=cid AND session_id=sid AND method<>'cash'),0)+coalesce((SELECT sum(amount_minor) FROM safeer.shipment_payments WHERE company_id=cid AND session_id=sid AND method<>'cash'),0),
+  'otherOut',coalesce((SELECT sum(amount_minor) FROM safeer.refunds WHERE company_id=cid AND session_id=sid AND method<>'cash'),0)+coalesce((SELECT sum(amount_minor) FROM safeer.shipment_refunds WHERE company_id=cid AND session_id=sid AND method<>'cash'),0),
   'payments',(SELECT count(*) FROM safeer.payments WHERE company_id=cid AND session_id=sid)+(SELECT count(*) FROM safeer.shipment_payments WHERE company_id=cid AND session_id=sid),
-  'refunds',(SELECT count(*) FROM safeer.refunds WHERE company_id=cid AND session_id=sid),
-  'shipments',(SELECT count(*) FROM safeer.shipment_payments WHERE company_id=cid AND session_id=sid))
+  'refunds',(SELECT count(*) FROM safeer.refunds WHERE company_id=cid AND session_id=sid)+(SELECT count(*) FROM safeer.shipment_refunds WHERE company_id=cid AND session_id=sid))
 $$;
+
 CREATE OR REPLACE FUNCTION safeer.finance_movements(cid uuid,starts timestamptz,ends timestamptz,cutoff timestamptz,station uuid,employee uuid,method text)
 RETURNS TABLE(id uuid,kind text,at timestamptz,amount bigint,currency text,document text,employee_id uuid,employee_name text,station_id uuid,station_en text,station_ar text,trip_id uuid,route_en text,route_ar text,payment_method text,tickets integer)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
  WITH permitted_stations AS MATERIALIZED (
- SELECT s.id FROM safeer.stations s WHERE s.company_id=cid AND (station IS NULL OR s.id=station) AND safeer.company_can(cid,'company.finance.read',s.branch_id,s.id)
+  SELECT s.id FROM safeer.stations s WHERE s.company_id=cid AND (station IS NULL OR s.id=station) AND safeer.company_can(cid,'company.finance.read',s.branch_id,s.id)
  ), movements AS (
- SELECT p.id,'payment'::text AS kind,p.created_at AS at,p.amount_minor::bigint AS amount,p.currency::text,b.trip_id,p.session_id,p.taken_by AS employee_id,p.method AS payment_method,r.receipt_number AS document,
- (SELECT count(*)::integer FROM safeer.tickets k WHERE k.company_id=cid AND k.booking_id=p.booking_id) AS tickets
- FROM safeer.payments p JOIN safeer.receipts r ON (r.company_id,r.payment_id)=(p.company_id,p.id) JOIN safeer.bookings b ON b.company_id=cid AND b.id=p.booking_id WHERE p.company_id=cid
- UNION ALL
- SELECT f.id,'refund',f.created_at,f.amount_minor::bigint,f.currency::text,b.trip_id,f.session_id,f.refunded_by,f.method,f.refund_number,
- (SELECT count(*)::integer FROM safeer.tickets k WHERE k.company_id=cid AND k.booking_id=f.booking_id)
- FROM safeer.refunds f JOIN safeer.bookings b ON b.company_id=cid AND b.id=f.booking_id WHERE f.company_id=cid
- UNION ALL
- SELECT sp.id,'payment',sp.created_at,sp.amount_minor::bigint,sp.currency::text,sh.trip_id,sp.session_id,sp.taken_by,sp.method,sp.receipt_number,0
- FROM safeer.shipment_payments sp JOIN safeer.shipments sh ON (sh.company_id,sh.id)=(sp.company_id,sp.shipment_id) WHERE sp.company_id=cid
+  SELECT p.id,'payment'::text AS kind,p.created_at AS at,p.amount_minor::bigint AS amount,p.currency::text,r.receipt_number::text AS document,p.session_id,p.taken_by AS employee_id,p.method::text AS payment_method,p.booking_id,NULL::uuid AS shipment_id,(SELECT count(*)::integer FROM safeer.tickets k WHERE k.company_id=cid AND k.booking_id=p.booking_id) AS tickets FROM safeer.payments p JOIN safeer.receipts r ON (r.company_id,r.payment_id)=(p.company_id,p.id) WHERE p.company_id=cid
+  UNION ALL SELECT f.id,'refund',f.created_at,f.amount_minor::bigint,f.currency::text,f.refund_number::text,f.session_id,f.refunded_by,f.method::text,f.booking_id,NULL::uuid,(SELECT count(*)::integer FROM safeer.tickets k WHERE k.company_id=cid AND k.booking_id=f.booking_id) FROM safeer.refunds f WHERE f.company_id=cid
+  UNION ALL SELECT p.id,'payment',p.created_at,p.amount_minor::bigint,p.currency::text,r.receipt_number::text,p.session_id,p.taken_by,p.method::text,NULL::uuid,p.shipment_id,0 FROM safeer.shipment_payments p JOIN safeer.shipment_receipts r ON (r.company_id,r.payment_id)=(p.company_id,p.id) WHERE p.company_id=cid
+  UNION ALL SELECT f.id,'refund',f.created_at,f.amount_minor::bigint,f.currency::text,f.refund_number::text,f.session_id,f.refunded_by,f.method::text,NULL::uuid,f.shipment_id,0 FROM safeer.shipment_refunds f WHERE f.company_id=cid
  )
- SELECT m.id,m.kind,m.at,m.amount,m.currency,m.document::text,m.employee_id,u.display_name::text,s.station_id,st.name_en::text,st.name_ar::text,m.trip_id,t.route_name_en::text,t.route_name_ar::text,m.payment_method::text,m.tickets
- FROM movements m JOIN safeer.cash_sessions s ON s.company_id=cid AND s.id=m.session_id
- JOIN permitted_stations permitted ON permitted.id=s.station_id
- JOIN safeer.stations st ON (st.company_id,st.id)=(s.company_id,s.station_id)
- JOIN safeer.users u ON u.id=m.employee_id
- JOIN safeer.trips t ON (t.company_id,t.id)=(cid,m.trip_id)
- WHERE m.at>=starts AND m.at<ends AND m.at<=cutoff
- AND (station IS NULL OR s.station_id=station) AND (employee IS NULL OR m.employee_id=employee) AND (method IS NULL OR m.payment_method=method)
+ SELECT m.id,m.kind,m.at,m.amount,m.currency,m.document,m.employee_id,u.display_name::text,s.station_id,st.name_en::text,st.name_ar::text,b.trip_id,
+  coalesce(t.route_name_en,'Item shipment')::text,coalesce(t.route_name_ar,'شحنة بضائع')::text,m.payment_method,m.tickets
+ FROM movements m JOIN safeer.cash_sessions s ON s.company_id=cid AND s.id=m.session_id JOIN permitted_stations permitted ON permitted.id=s.station_id
+ JOIN safeer.stations st ON (st.company_id,st.id)=(s.company_id,s.station_id) JOIN safeer.users u ON u.id=m.employee_id
+ LEFT JOIN safeer.bookings b ON b.company_id=cid AND b.id=m.booking_id LEFT JOIN safeer.trips t ON (t.company_id,t.id)=(b.company_id,b.trip_id)
+ WHERE m.at>=starts AND m.at<ends AND m.at<=cutoff AND (station IS NULL OR s.station_id=station) AND (employee IS NULL OR m.employee_id=employee) AND (method IS NULL OR m.payment_method=method)
 $$;
+
 CREATE OR REPLACE FUNCTION safeer.finance_report(cid uuid,first_day date,last_day date,station uuid,employee uuid,method text,p_page integer,p_session_page integer,p_cutoff timestamptz,exporting boolean)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE tz text; starts timestamptz; ends timestamptz; cutoff timestamptz:=coalesce(p_cutoff,clock_timestamp()); result jsonb;
@@ -382,96 +440,30 @@ BEGIN
  WITH permitted_stations AS MATERIALIZED (
   SELECT st.id FROM safeer.stations st WHERE st.company_id=cid AND (station IS NULL OR st.id=station) AND safeer.company_can(cid,'company.finance.read',st.branch_id,st.id)
  ), m AS MATERIALIZED (SELECT * FROM safeer.finance_movements(cid,starts,ends,cutoff,station,employee,method)),
- totals AS (
-  SELECT currency,coalesce(sum(amount) FILTER(WHERE kind='payment'),0)::text AS sales,coalesce(sum(amount) FILTER(WHERE kind='refund'),0)::text AS refunds,
-  sum(CASE WHEN kind='payment' THEN amount ELSE -amount END)::text AS net,
-  coalesce(sum(tickets) FILTER(WHERE kind='payment'),0)::integer AS sold,coalesce(sum(tickets) FILTER(WHERE kind='refund'),0)::integer AS returned FROM m GROUP BY currency
- ), daily AS (
-  SELECT currency,(at AT TIME ZONE tz)::date AS day,sum(CASE WHEN kind='payment' THEN amount ELSE -amount END)::text AS net FROM m GROUP BY currency,(at AT TIME ZONE tz)::date
- ), methods AS (
-  SELECT currency,payment_method AS method,sum(amount) FILTER(WHERE kind='payment') AS sales,sum(amount) FILTER(WHERE kind='refund') AS refunds FROM m GROUP BY currency,payment_method
- ), breakdown AS (
+ totals AS (SELECT currency,coalesce(sum(amount) FILTER(WHERE kind='payment'),0)::text AS sales,coalesce(sum(amount) FILTER(WHERE kind='refund'),0)::text AS refunds,sum(CASE WHEN kind='payment' THEN amount ELSE -amount END)::text AS net,coalesce(sum(tickets) FILTER(WHERE kind='payment'),0)::integer AS sold,coalesce(sum(tickets) FILTER(WHERE kind='refund'),0)::integer AS returned FROM m GROUP BY currency),
+ daily AS (SELECT currency,(at AT TIME ZONE tz)::date AS day,sum(CASE WHEN kind='payment' THEN amount ELSE -amount END)::text AS net FROM m GROUP BY currency,(at AT TIME ZONE tz)),
+ methods AS (SELECT currency,payment_method AS method,sum(amount) FILTER(WHERE kind='payment') AS sales,sum(amount) FILTER(WHERE kind='refund') AS refunds FROM m GROUP BY currency,payment_method),
+ breakdown AS (
   SELECT 'employee'::text AS category,employee_id AS id,employee_name AS name_en,employee_name AS name_ar,currency,sum(CASE WHEN kind='payment' THEN amount ELSE -amount END)::text AS net,count(*)::integer AS movements FROM m GROUP BY employee_id,employee_name,currency
   UNION ALL SELECT 'station',station_id,station_en,station_ar,currency,sum(CASE WHEN kind='payment' THEN amount ELSE -amount END)::text,count(*)::integer FROM m GROUP BY station_id,station_en,station_ar,currency
   UNION ALL SELECT 'trip',trip_id,route_en,route_ar,currency,sum(CASE WHEN kind='payment' THEN amount ELSE -amount END)::text,count(*)::integer FROM m GROUP BY trip_id,route_en,route_ar,currency
  ), eligible_sessions AS MATERIALIZED (
-  SELECT s.*,st.name_en AS station_en,st.name_ar AS station_ar,u.display_name AS operator,c.name AS counter_name
-  FROM safeer.cash_sessions s JOIN safeer.stations st ON (st.company_id,st.id)=(s.company_id,s.station_id) JOIN safeer.users u ON u.id=s.opened_by
-  JOIN safeer.station_counters c ON (c.company_id,c.id)=(s.company_id,s.counter_id)
-  JOIN permitted_stations permitted ON permitted.id=s.station_id
-  WHERE s.company_id=cid AND s.opened_at<ends AND s.opened_at<=cutoff AND (s.closed_at IS NULL OR s.closed_at>=starts)
-  AND (station IS NULL OR s.station_id=station) AND (employee IS NULL OR s.opened_by=employee)
+  SELECT s.*,st.name_en AS station_en,st.name_ar AS station_ar,u.display_name AS operator,c.name AS counter_name FROM safeer.cash_sessions s JOIN safeer.stations st ON (st.company_id,st.id)=(s.company_id,s.station_id) JOIN safeer.users u ON u.id=s.opened_by JOIN safeer.station_counters c ON (c.company_id,c.id)=(s.company_id,s.counter_id) JOIN permitted_stations permitted ON permitted.id=s.station_id
+  WHERE s.company_id=cid AND s.opened_at<ends AND s.opened_at<=cutoff AND (s.closed_at IS NULL OR s.closed_at>=starts) AND (station IS NULL OR s.station_id=station) AND (employee IS NULL OR s.opened_by=employee)
  ), paged AS (SELECT * FROM m ORDER BY at DESC,id DESC,kind LIMIT CASE WHEN exporting THEN 10001 ELSE 75 END OFFSET CASE WHEN exporting THEN 0 ELSE p_page*75 END),
  sessions AS MATERIALIZED (
   SELECT s.*,
-  coalesce((SELECT sum(p.amount_minor) FROM safeer.payments p WHERE p.company_id=cid AND p.session_id=s.id AND p.method='cash' AND p.created_at<=cutoff),0)
-  +coalesce((SELECT sum(p.amount_minor) FROM safeer.shipment_payments p WHERE p.company_id=cid AND p.session_id=s.id AND p.method='cash' AND p.created_at<=cutoff),0) AS cash_in,
-  coalesce((SELECT sum(f.amount_minor) FROM safeer.refunds f WHERE f.company_id=cid AND f.session_id=s.id AND f.method='cash' AND f.created_at<=cutoff),0) AS cash_out
+   coalesce((SELECT sum(p.amount_minor) FROM safeer.payments p WHERE p.company_id=cid AND p.session_id=s.id AND p.method='cash' AND p.created_at<=cutoff),0)+coalesce((SELECT sum(p.amount_minor) FROM safeer.shipment_payments p WHERE p.company_id=cid AND p.session_id=s.id AND p.method='cash' AND p.created_at<=cutoff),0) AS cash_in,
+   coalesce((SELECT sum(f.amount_minor) FROM safeer.refunds f WHERE f.company_id=cid AND f.session_id=s.id AND f.method='cash' AND f.created_at<=cutoff),0)+coalesce((SELECT sum(f.amount_minor) FROM safeer.shipment_refunds f WHERE f.company_id=cid AND f.session_id=s.id AND f.method='cash' AND f.created_at<=cutoff),0) AS cash_out
   FROM (SELECT * FROM eligible_sessions ORDER BY opened_at DESC,id DESC LIMIT 50 OFFSET p_session_page*50) s
  )
  SELECT jsonb_build_object('from',first_day,'to',last_day,'timezone',tz,'asOf',cutoff,'page',p_page,'sessionPage',p_session_page,
- 'movementCount',(SELECT count(*)::integer FROM m),'sessionCount',(SELECT count(*)::integer FROM eligible_sessions),
- 'totals',coalesce((SELECT jsonb_agg(jsonb_build_object('currency',currency,'salesMinor',sales,'refundMinor',refunds,'netMinor',net,'ticketsSold',sold,'ticketsRefunded',returned) ORDER BY currency) FROM totals),'[]'::jsonb),
- 'daily',coalesce((SELECT jsonb_agg(jsonb_build_object('currency',currency,'date',day,'netMinor',net) ORDER BY day,currency) FROM daily),'[]'::jsonb),
- 'methods',coalesce((SELECT jsonb_agg(jsonb_build_object('currency',x.currency,'method',x.method,'salesMinor',coalesce(x.sales,0)::text,'refundMinor',coalesce(x.refunds,0)::text) ORDER BY x.currency,x.method) FROM methods x),'[]'::jsonb),
- 'breakdown',coalesce((SELECT jsonb_agg(jsonb_build_object('category',category,'id',id,'nameEn',name_en,'nameAr',name_ar,'currency',currency,'netMinor',net,'movements',movements) ORDER BY category,name_en,id,currency) FROM breakdown),'[]'::jsonb),
- 'movements',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'kind',kind,'at',at,'amountMinor',amount::text,'currency',currency,'document',document,'employeeId',employee_id,'employee',employee_name,'stationId',station_id,'stationEn',station_en,'stationAr',station_ar,'tripId',trip_id,'routeEn',route_en,'routeAr',route_ar,'method',payment_method,'tickets',tickets) ORDER BY at DESC,id DESC,kind) FROM paged),'[]'::jsonb),
- 'sessions',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'counterName',counter_name,'stationEn',station_en,'stationAr',station_ar,'employee',operator,'openedAt',opened_at,'closedAt',CASE WHEN closed_at<=cutoff THEN closed_at END,'currency',currency,'openingMinor',opening_minor::text,'cashInMinor',cash_in::text,'cashOutMinor',cash_out::text,'expectedMinor',(opening_minor+cash_in-cash_out)::text,'countedMinor',CASE WHEN closed_at<=cutoff THEN counted_minor::text END,'varianceMinor',CASE WHEN closed_at<=cutoff THEN (counted_minor-expected_minor)::text END,'recordedExpectedMinor',CASE WHEN closed_at<=cutoff THEN expected_minor::text END,'stale',(closed_at IS NULL OR closed_at>cutoff) AND cutoff-opened_at>interval '24 hours') ORDER BY opened_at DESC,id DESC) FROM sessions),'[]'::jsonb)) INTO result;
+  'movementCount',(SELECT count(*)::integer FROM m),'sessionCount',(SELECT count(*)::integer FROM eligible_sessions),
+  'totals',coalesce((SELECT jsonb_agg(jsonb_build_object('currency',currency,'salesMinor',sales,'refundMinor',refunds,'netMinor',net,'ticketsSold',sold,'ticketsRefunded',returned) ORDER BY currency) FROM totals),'[]'::jsonb),
+  'daily',coalesce((SELECT jsonb_agg(jsonb_build_object('currency',currency,'date',day,'netMinor',net) ORDER BY day,currency) FROM daily),'[]'::jsonb),
+  'methods',coalesce((SELECT jsonb_agg(jsonb_build_object('currency',x.currency,'method',x.method,'salesMinor',coalesce(x.sales,0)::text,'refundMinor',coalesce(x.refunds,0)::text) ORDER BY x.currency,x.method) FROM methods x),'[]'::jsonb),
+  'breakdown',coalesce((SELECT jsonb_agg(jsonb_build_object('category',category,'id',id,'nameEn',name_en,'nameAr',name_ar,'currency',currency,'netMinor',net,'movements',movements) ORDER BY category,name_en,id,currency) FROM breakdown),'[]'::jsonb),
+  'movements',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'kind',kind,'at',at,'amountMinor',amount::text,'currency',currency,'document',document,'employeeId',employee_id,'employee',employee_name,'stationId',station_id,'stationEn',station_en,'stationAr',station_ar,'tripId',trip_id,'routeEn',route_en,'routeAr',route_ar,'method',payment_method,'tickets',tickets) ORDER BY at DESC,id DESC,kind) FROM paged),'[]'::jsonb),
+  'sessions',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'counterName',counter_name,'stationEn',station_en,'stationAr',station_ar,'employee',operator,'openedAt',opened_at,'closedAt',CASE WHEN closed_at<=cutoff THEN closed_at END,'currency',currency,'openingMinor',opening_minor::text,'cashInMinor',cash_in::text,'cashOutMinor',cash_out::text,'expectedMinor',(opening_minor+cash_in-cash_out)::text,'countedMinor',CASE WHEN closed_at<=cutoff THEN counted_minor::text END,'varianceMinor',CASE WHEN closed_at<=cutoff THEN (counted_minor-expected_minor)::text END,'recordedExpectedMinor',CASE WHEN closed_at<=cutoff THEN expected_minor::text END,'stale',(closed_at IS NULL OR closed_at>cutoff) AND cutoff-opened_at>interval '24 hours') ORDER BY opened_at DESC,id DESC) FROM sessions),'[]'::jsonb)) INTO result;
  RETURN result;
 END $$;
-CREATE OR REPLACE FUNCTION safeer.platform_dashboard(first_day date,last_day date,p_page integer DEFAULT 0) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE starts timestamptz; ends timestamptz; cutoff timestamptz:=statement_timestamp(); result jsonb;
-BEGIN
- IF NOT safeer.company_super() THEN RAISE EXCEPTION 'Not permitted' USING ERRCODE='42501'; END IF;
- IF first_day IS NULL OR last_day IS NULL OR last_day-first_day NOT BETWEEN 0 AND 30 OR p_page IS NULL OR p_page NOT BETWEEN 0 AND 1000000 THEN RAISE EXCEPTION 'INVALID_REPORT'; END IF;
- starts:=first_day::timestamp AT TIME ZONE 'UTC';ends:=(last_day+1)::timestamp AT TIME ZONE 'UTC';
- WITH movements AS MATERIALIZED (
-  SELECT company_id,currency,'payment'::text AS kind,amount_minor::bigint AS amount FROM safeer.payments WHERE created_at>=starts AND created_at<ends AND created_at<=cutoff
-  UNION ALL SELECT company_id,currency,'payment',amount_minor::bigint FROM safeer.shipment_payments WHERE created_at>=starts AND created_at<ends AND created_at<=cutoff
-  UNION ALL SELECT company_id,currency,'refund',amount_minor::bigint FROM safeer.refunds WHERE created_at>=starts AND created_at<ends AND created_at<=cutoff
- ), amounts AS MATERIALIZED (
-  SELECT company_id,currency,coalesce(sum(amount) FILTER(WHERE kind='payment'),0) AS sales,coalesce(sum(amount) FILTER(WHERE kind='refund'),0) AS refunds FROM movements GROUP BY company_id,currency
- ), totals AS (SELECT currency,sum(sales) AS sales,sum(refunds) AS refunds FROM amounts GROUP BY currency),
- companies AS MATERIALIZED (SELECT c.*,coalesce(p.listed,false) AS listed FROM safeer.companies c LEFT JOIN safeer.company_public_profiles p ON p.company_id=c.id ORDER BY c.created_at DESC,c.id DESC LIMIT 50 OFFSET p_page*50)
- SELECT jsonb_build_object('from',first_day,'to',last_day,'timezone','UTC','asOf',cutoff,'page',p_page,
- 'companyCount',(SELECT count(*)::integer FROM safeer.companies),
- 'summary',jsonb_build_object('pending',(SELECT count(*)::integer FROM safeer.companies WHERE status='pending'),'approved',(SELECT count(*)::integer FROM safeer.companies WHERE status='approved'),'listed',(SELECT count(*)::integer FROM safeer.company_public_profiles p JOIN safeer.companies c ON c.id=p.company_id WHERE p.listed AND c.status='approved'),'activeUsers',(SELECT count(*)::integer FROM safeer.users WHERE active),'departures',(SELECT count(*)::integer FROM safeer.trips WHERE status='published' AND departure_at>=starts AND departure_at<ends),'bookings',(SELECT count(*)::integer FROM safeer.bookings WHERE created_at>=starts AND created_at<ends AND created_at<=cutoff),'shipments',(SELECT count(*)::integer FROM safeer.shipments WHERE created_at>=starts AND created_at<ends AND created_at<=cutoff)),
- 'totals',coalesce((SELECT jsonb_agg(jsonb_build_object('currency',currency,'salesMinor',sales::text,'refundMinor',refunds::text,'netMinor',(sales-refunds)::text) ORDER BY currency) FROM totals),'[]'::jsonb),
- 'companies',coalesce((SELECT jsonb_agg(jsonb_build_object('id',c.id,'nameEn',c.name_en,'nameAr',c.name_ar,'status',c.status,'listed',c.listed,'createdAt',c.created_at,'totals',coalesce((SELECT jsonb_agg(jsonb_build_object('currency',a.currency,'salesMinor',a.sales::text,'refundMinor',a.refunds::text,'netMinor',(a.sales-a.refunds)::text) ORDER BY a.currency) FROM amounts a WHERE a.company_id=c.id),'[]'::jsonb)) ORDER BY c.created_at DESC,c.id DESC) FROM companies c),'[]'::jsonb)) INTO result;
- INSERT INTO safeer.identity_audit(id,actor_id,action) VALUES(gen_random_uuid(),safeer.company_actor(),'platform.dashboard_read');
- RETURN result;
-END $$;
-
--- Retention: sender/receiver details and item descriptions go 90 days after the trip arrives.
-ALTER FUNCTION safeer.erase_due_passenger_data() RENAME TO erase_due_passenger_data_before_shipments;
-CREATE FUNCTION safeer.erase_due_passenger_data() RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE n integer; m integer;
-BEGIN
- n:=safeer.erase_due_passenger_data_before_shipments();
- WITH due AS (SELECT company_id,id FROM safeer.shipments WHERE erased_at IS NULL AND erase_at<=clock_timestamp() ORDER BY erase_at LIMIT 500 FOR UPDATE SKIP LOCKED)
- UPDATE safeer.shipments s SET sender_name=NULL,sender_mobile=NULL,receiver_name=NULL,receiver_mobile=NULL,erased_at=clock_timestamp() FROM due WHERE (s.company_id,s.id)=(due.company_id,due.id);
- GET DIAGNOSTICS m=ROW_COUNT;
- UPDATE safeer.shipment_items i SET description=NULL FROM safeer.shipments s WHERE (s.company_id,s.id)=(i.company_id,i.shipment_id) AND s.erased_at IS NOT NULL AND i.description IS NOT NULL;
- UPDATE safeer.shipment_exceptions e SET note=NULL,resolution_note=NULL FROM safeer.shipments s WHERE (s.company_id,s.id)=(e.company_id,e.shipment_id) AND s.erased_at IS NOT NULL AND (e.note IS NOT NULL OR e.resolution_note IS NOT NULL);
- UPDATE safeer.shipment_events v SET reason=NULL FROM safeer.shipments s WHERE (s.company_id,s.id)=(v.company_id,v.shipment_id) AND s.erased_at IS NOT NULL AND v.reason IS NOT NULL AND v.event IN ('corrected','returned','tag_replaced');
- RETURN n+m;
-END $$;
-
--- The driver sees shipment numbers, counts and destinations for the trip; never people's details.
-ALTER FUNCTION safeer.driver_manifest(uuid,uuid) RENAME TO driver_manifest_before_shipments;
-CREATE FUNCTION safeer.driver_manifest(cid uuid,tid uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE result jsonb;
-BEGIN
- result:=safeer.driver_manifest_before_shipments(cid,tid);
- IF result IS NULL THEN RETURN NULL; END IF;
- RETURN result||jsonb_build_object('shipments',coalesce((SELECT jsonb_agg(jsonb_build_object('number',s.shipment_number,'items',s.item_count,'status',safeer.shipment_status(s),'destinationEn',d.name_en,'destinationAr',d.name_ar) ORDER BY s.shipment_number)
-  FROM safeer.shipments s JOIN safeer.stations d ON (d.company_id,d.id)=(s.company_id,s.destination_station_id) WHERE s.company_id=cid AND s.trip_id=tid AND s.lifecycle NOT IN ('returned')),'[]'::jsonb));
-END $$;
-
-REVOKE ALL ON FUNCTION safeer.shipment_guard(),safeer.shipment_status(safeer.shipments),safeer.shipment_name(text),safeer.shipment_row(safeer.shipments),
- safeer.shipment_options(uuid),safeer.shipment_price_save(uuid,uuid,text,integer,boolean,integer),
- safeer.shipment_create(uuid,uuid,uuid,uuid,text,text,text,text,jsonb,text,text,boolean,text,text,text),safeer.shipment_find(uuid,text,text,uuid),
- safeer.shipment_tag(uuid,uuid,uuid,text,text,integer),safeer.shipment_move(uuid,uuid,uuid,text,text,integer),safeer.shipment_deliver(uuid,uuid,uuid,text,text,integer),
- safeer.shipment_return(uuid,uuid,uuid,text,integer),safeer.shipment_report(uuid,uuid,uuid,text,text),safeer.shipment_resolve(uuid,uuid,uuid,uuid,text,text),
- safeer.public_shipment(text),safeer.erase_due_passenger_data_before_shipments(),safeer.erase_due_passenger_data(),
- safeer.driver_manifest_before_shipments(uuid,uuid),safeer.driver_manifest(uuid,uuid) FROM PUBLIC;

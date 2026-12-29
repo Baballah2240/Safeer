@@ -1,22 +1,16 @@
-import enTheme from './locales/en/theme.js';
-import arTheme from './locales/ar/theme.js';
-const themeWords=language=>({en:enTheme,ar:arTheme}[language]||enTheme);
-import arCommon from './locales/ar/common.js';
-import {languageOr,lookup} from './locales/index.js';
-import './app-retired.js';
-import {validateAppRelease} from './app-update-data.js';
 import {appRelease} from './app-release.js';
 const storageKey='safeer.theme';
 const valid=value=>value==='light'||value==='dark';
-let theme=document.documentElement.dataset.appSurface?'light':'dark';
+let theme='dark';
 try{const saved=localStorage.getItem(storageKey);if(valid(saved))theme=saved;}catch{/* Storage restrictions must not prevent access. */}
 
-const label=language=>{const w=themeWords(language);return theme==='dark'?w.lightMode:w.darkMode;};
+const label=language=>language==='ar'
+  ?(theme==='dark'?'الوضع الفاتح':'الوضع الداكن')
+  :(theme==='dark'?'Light mode':'Dark mode');
 
 function apply(){
   document.documentElement.dataset.theme=theme;
   document.querySelectorAll('[data-theme-toggle]').forEach(button=>{
-    if(button.hasAttribute('data-theme-icon')){button.setAttribute('aria-label',label(document.documentElement.lang));button.title=label(document.documentElement.lang);return;}
     button.textContent=label(document.documentElement.lang);
   });
 }
@@ -46,8 +40,8 @@ let sidebarOpen=false;
 const sidebarShown=()=>phoneQuery.matches?sidebarOpen:!sidebarHidden;
 const sidebarLabel=language=>{
   const shown=sidebarShown();
-  if(phoneQuery.matches)return lookup({ar:arCommon},language,shown?'Close menu':'Open menu');
-  return lookup({ar:arCommon},language,shown?'Hide sidebar':'Show sidebar');
+  if(phoneQuery.matches)return language==='ar'?(shown?'إغلاق القائمة':'فتح القائمة'):(shown?'Close menu':'Open menu');
+  return language==='ar'?(shown?'إخفاء القائمة الجانبية':'إظهار القائمة الجانبية'):(shown?'Hide sidebar':'Show sidebar');
 };
 export const sidebarButton=(language,id)=>`<button type="button" class="secondary sidebar-toggle" data-sidebar-toggle aria-controls="${id}" aria-expanded="${sidebarShown()}" aria-label="${sidebarLabel(language)}" title="${sidebarLabel(language)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path class="toggle-open" d="M6 9h12M6 15h12"/><path class="toggle-close" d="m7 7 10 10M17 7 7 17"/></svg><span>${sidebarLabel(language)}</span></button>`;
 function applySidebar(){
@@ -123,10 +117,10 @@ document.addEventListener('click',event=>{
   const show=field.type==='password',ar=document.documentElement.lang==='ar';
   field.type=show?'text':'password';
   reveal.setAttribute('aria-pressed',String(show));
-  reveal.setAttribute('aria-label',show?themeWords(document.documentElement.lang).hidePassword:themeWords(document.documentElement.lang).showPassword);
+  reveal.setAttribute('aria-label',show?(ar?'إخفاء كلمة المرور':'Hide password'):(ar?'إظهار كلمة المرور':'Show password'));
 });
 const eye='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6';
-export const passwordField=(language,label)=>`<label>${label}<span class="auth-input-wrap"><input name="password" type="password" required autocomplete="current-password" maxlength="128"><button type="button" class="auth-reveal" data-reveal aria-pressed="false" aria-label="${lookup({ar:arCommon},language,'Show password')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${eye}"/></svg></button></span></label>`;
+export const passwordField=(language,label)=>`<label>${label}<span class="auth-input-wrap"><input name="password" type="password" required autocomplete="current-password" maxlength="128"><button type="button" class="auth-reveal" data-reveal aria-pressed="false" aria-label="${language==='ar'?'إظهار كلمة المرور':'Show password'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${eye}"/></svg></button></span></label>`;
 addEventListener('storage',event=>{
   if(event.key!==sidebarKey&&event.key!==null)return;
   sidebarHidden=event.newValue==='1';applySidebar();
@@ -137,28 +131,26 @@ applySidebar();
 export const drawerIcon=path=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
 export function bindSideDrawer(root,id,triggerId,closeId){
   const menu=root.querySelector('#'+id),toggle=root.querySelector('#'+triggerId);
-  toggle.onclick=()=>{if(!menu.open)menu.showModal();document.documentElement.classList.add('app-drawer-open');toggle.setAttribute('aria-expanded','true');};
+  toggle.onclick=()=>{menu.showModal();toggle.setAttribute('aria-expanded','true');};
   root.querySelector('#'+closeId).onclick=()=>menu.close();
-  menu.addEventListener('close',()=>{if(!document.querySelector('dialog[data-app-drawer][open]'))document.documentElement.classList.remove('app-drawer-open');toggle.setAttribute('aria-expanded','false');if(toggle.isConnected)toggle.focus({preventScroll:true});});
+  menu.addEventListener('close',()=>{toggle.setAttribute('aria-expanded','false');toggle.focus({preventScroll:true});});
   menu.addEventListener('click',event=>{if(event.target!==menu)return;const r=menu.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)menu.close();});
   menu.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('click',()=>menu.close()));
 }
 
-// App renders replace their mastheads. Only sticky staff headers reserve
-// vertical clearance; body wordmarks scroll normally.
+// App renders replace their header nodes. Follow the current one so keyboard
+// focus and scrollIntoView clear the actual wrapped height at every viewport.
 if(typeof ResizeObserver==='function'){
   let header;
-  const measureHeader=()=>{
-    if(!header?.isConnected)return;
-    const height=header.classList.contains('app-masthead')?0:Math.ceil(header.getBoundingClientRect().height);
+  const sizes=new ResizeObserver(entries=>{
+    const height=Math.ceil(entries[0].target.getBoundingClientRect().height);
     document.documentElement.style.setProperty('--sticky-header-height',height+'px');
-  };
-  const sizes=new ResizeObserver(entries=>{if(entries.some(entry=>entry.target===header))measureHeader();});
+  });
   const followHeader=()=>{
     const current=document.querySelector('.staff-topbar,.driver-header,.market-bar,.topbar');
     if(current===header)return;
     sizes.disconnect();header=current;
-    if(header){sizes.observe(header);measureHeader();}
+    if(header)sizes.observe(header);
   };
   const renders=new MutationObserver(followHeader);
   renders.observe(document.body,{childList:true,subtree:true});
@@ -175,25 +167,13 @@ function revealView(){
   const key=location.pathname+location.search+'|'+(heading?.textContent||'')+'|'+(document.querySelector('[aria-current=page]')?.textContent||'');
   if(key===viewKey)return;viewKey=key;
   if(calm()||!document.body.animate)return;
-  const lightBooking=document.documentElement.matches('[data-app-surface=booking][data-theme=light]');
-  [...document.querySelectorAll(tiles)].filter(node=>node.getBoundingClientRect().top<innerHeight
-    &&!(lightBooking&&node.closest('.market-hero'))
-    &&!node.querySelector('.market-seats,.trip-seat-map,.seat-map,.bus')).slice(0,24).forEach((node,i)=>{
+  [...document.querySelectorAll(tiles)].filter(node=>node.getBoundingClientRect().top<innerHeight&&!node.querySelector('.market-seats,.trip-seat-map,.seat-map,.bus')).slice(0,24).forEach((node,i)=>{
     node.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:460,delay:Math.min(i*38,420),easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
   });
 }
 let revealQueued=false;
-// D81: on phones a staff table shows each row as a card; every cell carries its column name for that layout.
-function labelTables(){
-  document.querySelectorAll('table.staff-table').forEach(table=>{
-    const heads=[...table.querySelectorAll('thead th')].map(th=>th.textContent.trim());if(!heads.length)return;
-    table.querySelectorAll('tbody tr').forEach(row=>[...row.children].forEach((cell,i)=>{if(cell.colSpan===1&&heads[i]&&!cell.hasAttribute('data-label'))cell.setAttribute('data-label',heads[i]);}));
-    table.classList.add('has-labels');
-  });
-}
-// Labels are added in the observer itself (before the next paint), so a refreshed table never shows unlabelled.
-new MutationObserver(()=>{labelTables();if(revealQueued)return;revealQueued=true;requestAnimationFrame(()=>{revealQueued=false;revealView();});}).observe(document.body,{childList:true,subtree:true});
-labelTables();revealView();
+new MutationObserver(()=>{if(revealQueued)return;revealQueued=true;requestAnimationFrame(()=>{revealQueued=false;revealView();});}).observe(document.body,{childList:true,subtree:true});
+revealView();
 
 // Stronger header glass once the page scrolls under it.
 const markScroll=()=>document.documentElement.classList.toggle('page-scrolled',scrollY>8);
@@ -212,70 +192,33 @@ document.addEventListener('pointerdown',event=>{
 
 // Store-required notices shown wherever someone signs in or gives personal details.
 export const legalLinks=language=>{
-  const w=themeWords(language),q='?lang='+languageOr(language);
-  return `<p class="legal-links"><a href="/privacy${q}">${w.privacy}</a><span aria-hidden="true"> · </span><a href="/terms${q}">${w.terms}</a><span aria-hidden="true"> · </span><a href="/account-deletion${q}">${w.deletion}</a></p>`;
+  const ar=language==='ar',q='?lang='+(ar?'ar':'en');
+  return `<p class="legal-links"><a href="/privacy${q}">${ar?'سياسة الخصوصية':'Privacy policy'}</a><span aria-hidden="true"> · </span><a href="/account-deletion${q}">${ar?'حذف الحساب والبيانات':'Delete account and data'}</a></p>`;
 };
 
 // D60: download and update notices for the Android apps. The installed app adds
 // "SafeerApp/<versionCode> (<flavor>)" to its user agent; files live on GitHub releases.
-// D78: the downloads are the Flutter apps (Safeer Passenger and Safeer Driver). Only the retired WebView
-// apps send that user agent, and app-retired.js shows them the new app's download instead of the page.
-let releases=validateAppRelease(appRelease);
 const installed=/SafeerApp\/(\d+) \((driver|booking)\)/.exec(navigator.userAgent);
 const androidBrowser=!installed&&/Android/i.test(navigator.userAgent);
 const downloadIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
-const appWords=(language,flavor)=>{const {nameDriver,namePassenger,...w}=themeWords(language).app;return {...w,name:flavor==='driver'?nameDriver:namePassenger};};
-const releaseFor=flavor=>releases.apps[flavor]||null;
-export const appOutdated=(flavor=installed?.[2])=>{const file=releaseFor(flavor);return Boolean(installed&&installed[2]===flavor&&file&&Number(installed[1])<file.versionCode);};
-export const appVersionLabel=(flavor=installed?.[2])=>{const file=releaseFor(flavor)||releases;return file?'v'+file.versionName:'';};
+const appWords=(language,flavor)=>language==='ar'
+  ?{name:flavor==='driver'?'تطبيق سفير للسائق':'تطبيق سفير للحجز',update:'يتوفر تحديث جديد',updateLink:'تنزيل التحديث',get:'احصل على التطبيق',getLink:'تنزيل',download:'تنزيل تطبيق أندرويد',version:'الإصدار'}
+  :{name:flavor==='driver'?'Safeer Driver app':'Safeer Booking app',update:'A new version is available',updateLink:'Download update',get:'Get the app',getLink:'Download',download:'Download Android app',version:'Version'};
+const releaseFor=flavor=>appRelease?.apps?.[flavor];
+export const appOutdated=()=>Boolean(installed&&appRelease&&Number(installed[1])<appRelease.versionCode);
+export const appVersionLabel=()=>appRelease?'v'+appRelease.versionName:'';
+// Any installed app can be refreshed from the release, so the download always behaves
+// like an update: installing over the same signing key updates the existing app.
+export const appUpdateAvailable=()=>Boolean(installed&&appRelease);
 export function appBanner(language,flavor){
   const file=releaseFor(flavor),w=appWords(language,flavor);
   if(!file)return '';
-  const kind=appOutdated(flavor)?'update':androidBrowser||(installed&&installed[2]!==flavor)?'get':'';
+  const kind=appUpdateAvailable()?'update':androidBrowser?'get':'';
   if(!kind)return '';
-  return `<aside class="app-banner app-banner-${kind}" aria-label="${w.name}">${downloadIcon}<span><strong>${kind==='update'?w.update:w.get}</strong><small>${w.name} · ${w.version} <bdi>${file.versionName}</bdi></small></span><a class="app-banner-link" href="${file.url}" rel="noopener">${kind==='update'?w.updateLink:w.getLink}</a></aside>`;
+  return `<aside class="app-banner app-banner-${kind}" aria-label="${w.name}">${downloadIcon}<span><strong>${kind==='update'?w.update:w.get}</strong><small>${w.name} · ${w.version} <bdi>${appRelease.versionName}</bdi></small></span><a class="app-banner-link" href="${file.url}" rel="noopener">${kind==='update'?w.updateLink:w.getLink}</a></aside>`;
 }
 export function appDrawerLink(language,flavor){
   const file=releaseFor(flavor),w=appWords(language,flavor);
-  if(!file||(flavor!=='driver'&&installed&&installed[2]===flavor&&!appOutdated(flavor)))return '';
-  return `<a class="drawer-download" ${flavor==='driver'?'data-driver-download':''} href="${file.url}" rel="noopener">${downloadIcon}<span>${appOutdated(flavor)?w.updateLink:flavor==='driver'?lookup({ar:arCommon},language,'Download Driver app'):w.download}<small>${w.version} <bdi>${file.versionName}</bdi></small></span></a>`;
+  if(!file)return '';
+  return `<a class="drawer-download" href="${file.url}" rel="noopener">${downloadIcon}<span>${appUpdateAvailable()?w.updateLink:w.download}<small>${w.version} <bdi>${appRelease.versionName}</bdi></small></span></a>`;
 }
-
-const updateWords=new Proxy({},{get:(_,language)=>themeWords(language).updates});
-let updateRequest=null,updateState='',lastUpdateAttempt=0;
-const driverPage=()=>document.documentElement.dataset.appSurface==='driver';
-const updateStatus=language=>{const w=updateWords[languageOr(language)];return updateState==='checking'?w.checking:updateState==='failed'?w.failed:updateState==='ok'?w.latest+' · '+releaseFor('driver').versionName:'';};
-export function driverUpdateControls(language){
- const w=updateWords[languageOr(language)];
- return '<button type="button" class="drawer-nav-action" data-check-app-update '+(updateRequest?'disabled':'')+'>'+downloadIcon+'<span>'+w.check+'</span></button><p class="driver-update-status" data-app-update-status role="status" aria-live="polite">'+updateStatus(language)+'</p>';
-}
-function refreshDriverUpdateUi(){
- if(!driverPage())return;const language=languageOr(document.documentElement.lang);
- const banner=document.querySelector('[data-driver-update-banner]'),markup=appBanner(language,'driver');if(banner&&banner.innerHTML!==markup)banner.innerHTML=markup;
- document.querySelectorAll('[data-driver-download]').forEach(link=>{const holder=document.createElement('template');holder.innerHTML=appDrawerLink(language,'driver');const next=holder.content.firstElementChild;if(next){link.href=next.href;if(link.innerHTML!==next.innerHTML)link.innerHTML=next.innerHTML;}});
- document.querySelectorAll('[data-app-update-status]').forEach(n=>n.textContent=updateStatus(language));
- document.querySelectorAll('[data-check-app-update]').forEach(n=>n.disabled=Boolean(updateRequest));
- document.querySelectorAll('#driver-menu .drawer-version').forEach(n=>n.textContent=appVersionLabel('driver'));
-}
-export function refreshAppRelease({force=false}={}){
- if(!driverPage())return Promise.resolve(false);
- if(updateRequest)return updateRequest;
- if(!force&&(document.hidden||Date.now()-lastUpdateAttempt<15000))return Promise.resolve(false);
- lastUpdateAttempt=Date.now();updateState='checking';
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
- const task=(async()=>{
-  try{const response=await fetch('/mobile/releases',{cache:'no-store',credentials:'omit',signal:controller.signal,headers:{Accept:'application/json'}});if(!response.ok)throw Error('Release unavailable');
-   releases=validateAppRelease(await response.json(),releases);updateState='ok';return true;
-  }catch{updateState='failed';return false;}
-  finally{clearTimeout(timeout);}
- })();
- updateRequest=task;refreshDriverUpdateUi();
- void task.finally(()=>{if(updateRequest===task)updateRequest=null;refreshDriverUpdateUi();});
- return task;
-}
-document.addEventListener('click',event=>{if(event.target.closest?.('[data-check-app-update],#driver-menu-toggle'))void refreshAppRelease({force:true});});
-addEventListener('pageshow',()=>void refreshAppRelease());
-addEventListener('focus',()=>void refreshAppRelease());
-addEventListener('online',()=>void refreshAppRelease({force:true}));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshAppRelease();});
-if(driverPage()){queueMicrotask(()=>void refreshAppRelease());setInterval(()=>{if(!document.hidden)void refreshAppRelease();},60000);}

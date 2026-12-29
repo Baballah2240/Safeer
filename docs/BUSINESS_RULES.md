@@ -1,22 +1,5 @@
 # Business rules
 
-## 2026-12-05 - Company transfer checkout
-
-A company can choose passenger checkout methods. Transfer approval verifies bank receipt and issues tickets and a receipt through the existing station ledger. Rejection includes a customer-visible reason.
-
-
-## Driver Trip Dashboard - D66, 2026-11-10
-
-D66 camera scans commit boarding immediately after server validation. Printed-number/keyboard Check ticket still requires Confirm boarding. Duplicate/retried scans return the same boarding record; unpaid, refunded, canceled, closed-window and revoked-assignment checks remain authoritative. Progress counts valid ticketed passengers, not vehicle capacity. Unavailable validation never becomes offline acceptance. Scheduled stop times are labeled; live ETA is unavailable unless supplied. See [D66 handover](archive/DRIVER_TRIP_DASHBOARD_0.18.0_2026-11-10.md).
-
-## Operations dashboard and booking homepage - D65, 2026-11-10
-
-The staff workspace adopts the D64 violet-blue glass palette (data-app-surface=staff, operations.css). Inside a company the sidebar lists Overview, Trips, Routes, Bookings, Drivers, Vehicles, Reports, then Operations (Station, Luggage, Shipments) and Settings, each shown only with its permission. Overview (migration 0018, read-only) shows Departures today, Passengers booked, Boarded and Needs attention, the Today's departures table (time, route, vehicle, driver, booked/capacity, boarded/booked, labelled status), a side panel with trip details, boarding progress, passengers and recent scans, and delayed or driver-unassigned trips. Figures come only from valid tickets on confirmed bookings and boarding_records; the dashboard refreshes every 20 seconds while visible. The passenger homepage gets a booking-first hero with the illustrative coach image, a frosted From/To/Travel date/Passengers panel with a blue Find trips button, popular routes from real published city pairs, pickup/drop-off points in results, a Help section, and Book a trip / My tickets / Help / language links on desktop. Tests: tests/operations.integration.mjs (3) and tests/operations.browser.mjs.
-
-## Shipments - D59, 2026-11-09
-
-Shipments (D59, migration 0016): parcels sent without a traveler. Companies set one fixed price per item type (envelope, small parcel, large parcel, other); the sender pays at drop-off into the operator's open cash session and gets a receipt with a random public tracking code (SH-XXXXXXXX). Staff tag the parcel (QR shown once), load it on a published trip, mark it in transit after departure and arrived, and hand it over only when the receiver's phone number and name match. Problems block moves and hand-over until resolved; a missing parcel settled or closed becomes Lost. Before loading it can be returned to the sender without an in-app refund. See docs/workflows/SHIPMENTS.md.
-
 ## Audit remediation - D56, 2026-11-09
 
 The audit source fixes preserve newest-search ordering and unfinished search fields, restore the above-sidebar toggle with immediate keyboard state and clipped animation overflow, publish the owner-approved support contact, and permit a bounded 64 KiB payload only for creating public group bookings (other endpoints remain 8 KiB). The Android error screen distinguishes hosted HTTPS from USB; local patch .6/16006 is built/linted/saved. Hosted owner recovery now supports a non-superuser migration owner with explicit confirmation, duplicate-email rollback, session revocation and audit. Complete browser release gating and PostgreSQL 16 CI are added. No schema, financial policy, role grants or real account credentials are changed. See [D56 handover](archive/AUDIT_REMEDIATION_2026-11-09.md) for measured results and outstanding deployment/device verification.
@@ -128,7 +111,6 @@ These are approved target invariants unless marked as an open policy. The curren
 - Staff sign in through the local identity service; this does not turn the passenger demo into real shared inventory or grant a company membership.
 - Temporary passwords must be changed before other authenticated operations. Password resets and account disabling revoke sessions; role changes are effective on the next authorization check.
 - Every privileged account/role change requires current-password reauthentication and explicit server permission. Prevent self-escalation, reserve owner and non-platform template edits to Super Administrators and keep at least one active protected owner, even under concurrent changes.
-- D73: a person can be given custom permissions instead of a ready-made role. They are stored as that person's own personal company role, which is never listed as a company role or given to anyone else. Only people who manage roles company-wide can set them, never beyond the permissions those people hold company-wide; branch and station managers can keep or remove them. Unused personal roles are switched off, never deleted.
 - Company, branch, station and trip templates cannot be assigned globally. Company/resource access begins only after Section 03 membership/scope checks exist. Platform support has no default financial authority.
 - Preserve identity audit/history; never log password, cookie, CSRF or request payload secrets. Recovery is a privileged local operation, never an unauthenticated web endpoint.
 
@@ -244,20 +226,3 @@ Payment is for the full amount only. Cash is always available; each company can 
 ## Section 11 luggage rules (D33)
 
 A traveler can say what luggage they have when booking. It is only their word. Staff register bags on valid paid tickets only, before departure, recording type, pieces and weight, with no allowance or fee. A bag moves registered, tagged, loaded, in transit, unloaded, collected, one step at a time; the only step back is loaded to tagged, with a reason. Any luggage staff can report a problem; it shows while open, keeps the recorded state and blocks handover, and resolving it takes a separate permission, an outcome and the current password. Handover needs the ticket number or the booking's mobile number. Before travel a bag can be returned with a reason. A ticket cannot be refunded while its bags are with the company. Resolving a missing bag as settled or closed marks it lost, which ends custody and allows the refund. A bag cannot be marked in transit before departure or moved forward on a canceled trip. The tag does not show the ticket number. Printing again replaces the tag and stops the old QR working. Bag descriptions, handling notes, reasons and problem notes are erased with the passenger's details; the bag's number, weight and history stay.
-
-## 2026-11-09 - D61 luggage operations follow-up
-
-The owner selected improvement of the existing Section 11 workflow. Core registration, paid-ticket checks, one-time QR tags/replacement, custody transitions, exceptions and verified collection are implemented, not future prototype work. This follow-up adds fresh-search loading safety, explicit refresh, guidance at the 50-row display bound and a permanent-loss warning for missing-bag resolution. Existing permissions, privacy, refund rules and database schema are unchanged. See [the operational plan](workflows/LUGGAGE_IMPROVEMENT_2026-11-09.md) for responsibilities, acceptance gates and deferred work.
-
-## 2026-11-09 - Mobile menus and update (D63)
-
-D63 keeps paid-ticket/boarding/booking authority and offline station payment rules unchanged. An available update links Driver to the Driver APK and Booking to the Booking APK; installation remains the phone owner's action. See [the release handover](archive/MOBILE_MENUS_0.16.3_2026-11-09.md).
-
-## 2026-11-10 - My Trips glass redesign (D64)
-
-My Trips is a view of existing bookings, not a new passenger account or payment channel. Booking keys remain on the device; other-device lookup stays masked and QR-free. Unpaid reservations have no ticket QR; refunds/cancellation remove QR presentation. Driver boarding remains an authenticated server check. Generated coach artwork is illustrative, never an assigned-vehicle claim. See [the design/release handover](archive/MY_TRIPS_GLASS_0.17.0_2026-11-10.md).
-
-
-### D147
-
-A receipt does not settle a booking. A cashier confirms the transfer and issues the ticket. Companies may require a separate receipt approval first.
